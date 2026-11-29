@@ -1246,7 +1246,7 @@ function buildXlsxData(){
   rows.push(['','Dirección:', obraInfo.direccion||'']);
   rows.push([]);
   // Column headers
-  const header = ['MATRICULA','DESCRIPCION'].concat(piquetes.map(p => 'Piquete '+p)).concat(['TOTAL','FLECHADO']);
+  const header = ['MATRICULA','DESCRIPCION'].concat(piquetes.map(p => p)).concat(['TOTAL','FLECHADO']);
   rows.push(header);
   // Data rows
   mats.forEach(mat => {
