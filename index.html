@@ -1322,18 +1322,11 @@ async function shareWhatsApp(){
   var xlsxFile;
   try{ xlsxFile = new File([blob], fileName, {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); }catch(e){ xlsxFile = null; }
 
-  var shared = false;
-  if(xlsxFile && navigator.share){
-    try{
-      await navigator.share({
-        title: 'Piqueteo - ' + (obraInfo.obra||''),
-        text: '📐 Piqueteo: ' + (obraInfo.obra||'') + ' - ' + (obraInfo.cuadrilla||'') + ' (' + new Date().toLocaleDateString('es-AR') + ')',
-        files: [xlsxFile]
-      });
-      shared = true;
-    }catch(e){ shared = false; }
-  }
-  if(!shared){
+  try{
+    await navigator.share({
+      files: [xlsxFile]
+    });
+  }catch(e){
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url; a.download = fileName;
