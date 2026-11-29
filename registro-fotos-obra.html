@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Registro Fotográfico de Obra</title>
+<link rel="manifest" href="data:application/json,{}">
+<style>
+:root {
+  --bg: #f0f2f5;
+  --surface: #ffffff;
+  --surface-alt: #e8ecf1;
+  --text: #1a1a2e;
+  --text-sec: #5a6577;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #dbeafe;
+  --danger: #dc2626;
+  --danger-soft: #fee2e2;
+  --border: #d1d5db;
+  --shadow: 0 1px 3px rgba(0,0,0,.08);
+  --radius: 10px;
+}
+.dark {
+  --bg: #0f1724;
+  --surface: #1a2538;
+  --surface-alt: #243147;
+  --text: #e2e8f0;
+  --text-sec: #8896ab;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-soft: #1e3a5f;
+  --danger: #ef4444;
+  --danger-soft: #3b1515;
+  --border: #2d3f56;
+  --shadow: 0 1px 3px rgba(0,0,0,.3);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Header */
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  position: sticky; top: 0; z-index: 50;
+}
+.header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.header h1 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+.header-meta {
+  font-size: 13px;
+  color: var(--text-sec);
+  font-weight: 500;
+}
+.dark-toggle {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Obra info */
+.obra-fields {
+  display: flex; gap: 8px; margin-top: 8px;
+}
+.obra-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.obra-field label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-sec);
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.obra-field input {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 15px;
+  color: var(--text);
+  font-family: inherit;
+  width: 100%;
+}
+.obra-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+/* Main content */
+.main { padding: 12px 16px 100px; }
+
+/* New title section */
+.new-title-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.new-title-bar input {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: 15px;
+  color: var(--text);
+  font-family: inherit;
+}
+.new-title-bar input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.new-title-bar input::placeholder { color: var(--text-sec); }
+.btn-add-title {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0 18px;
+  font-size: 24px;
+  font-weight: 300;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.btn-add-title:active { background: var(--accent-hover); }
+
+/* Title group card */
+.title-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.title-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+}
+.title-name {
+  font-size: 15px;
+  font-weight: 600;
+  flex: 1;
+  word-break: break-word;
+}
+.title-count {
+  font-size: 12px;
+  color: var(--text-sec);
+  background: var(--surface-alt);
+  padding: 2px 8px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.title-actions {
+  display: flex; gap: 6px;
+}
+.btn-icon {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  width: 34px; height: 34px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.btn-icon.danger { color: var(--danger); }
+.btn-icon:active { opacity: .7; }
+
+/* Photo grid */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+}
+.photo-thumb {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.photo-thumb img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.photo-thumb .delete-photo {
+  position: absolute;
+  top: 4px; right: 4px;
+  background: rgba(0,0,0,.6);
+  color: #fff;
+  border: none;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  font-size: 12px;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.photo-thumb:active .delete-photo,
+.photo-thumb:hover .delete-photo { display: flex; }
+
+/* Camera button */
+.btn-camera {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  margin: 8px 0;
+  font-family: inherit;
+}
+.btn-camera:active { opacity: .7; }
+
+/* Bottom bar */
+.bottom-bar {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 10px 16px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 10px;
+  z-index: 50;
+}
+.btn-pdf {
+  flex: 1;
+  padding: 14px;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-pdf.primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-pdf.primary:active { background: var(--accent-hover); }
+.btn-pdf.secondary {
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-pdf:disabled {
+  opacity: .4;
+  pointer-events: none;
+}
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--text-sec);
+}
+.empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+.empty-state p { font-size: 14px; line-height: 1.5; }
+
+/* Lightbox */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.92);
+  z-index: 100;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.lightbox.active { display: flex; }
+.lightbox img {
+  max-width: 95%;
+  max-height: 80vh;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.lightbox-close {
+  position: absolute;
+  top: 16px; right: 16px;
+  background: rgba(255,255,255,.15);
+  color: #fff;
+  border: none;
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  font-size: 22px;
+  cursor: pointer;
+}
+.lightbox-title {
+  color: #fff;
+  font-size: 14px;
+  margin-top: 12px;
+  text-align: center;
+  padding: 0 24px;
+  opacity: .8;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--text);
+  color: var(--bg);
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  transition: all .3s;
+  z-index: 200;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Confirm dialog */
+.confirm-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.5);
+  z-index: 150;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.confirm-overlay.active { display: flex; }
+.confirm-box {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 20px;
+  max-width: 300px;
+  width: 100%;
+  text-align: center;
+}
+.confirm-box p {
+  font-size: 15px;
+  margin-bottom: 16px;
+  line-height: 1.4;
+}
+.confirm-btns {
+  display: flex; gap: 10px;
+}
+.confirm-btns button {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.confirm-btns .cancel-btn {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+.confirm-btns .ok-btn {
+  background: var(--danger);
+  color: #fff;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <h1>Registro Fotográfico</h1>
+      <div class="header-meta" id="fechaHoy"></div>
+    </div>
+    <button class="dark-toggle" id="darkToggle" aria-label="Modo oscuro">🌙</button>
+  </div>
+  <div class="obra-fields">
+    <div class="obra-field">
+      <label>N° de Obra</label>
+      <input type="text" id="nroObra" placeholder="Ej: 45820" inputmode="numeric">
+    </div>
+    <div class="obra-field">
+      <label>Observación</label>
+      <input type="text" id="obsObra" placeholder="Opcional">
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="new-title-bar">
+    <input type="text" id="newTitleInput" placeholder="Título (ej: Empalme BT)">
+    <button class="btn-add-title" id="btnAddTitle" aria-label="Agregar título">+</button>
+  </div>
+  <div id="titlesList"></div>
+  <div class="empty-state" id="emptyState">
+    <div class="icon">📷</div>
+    <p>Agregá un título y sacá fotos<br>para documentar la obra</p>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <button class="btn-pdf secondary" id="btnClear" disabled>Limpiar</button>
+  <button class="btn-pdf primary" id="btnPdf" disabled>Generar PDF</button>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightboxImg" src="" alt="">
+  <div class="lightbox-title" id="lightboxTitle"></div>
+</div>
+
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box">
+    <p id="confirmMsg"></p>
+    <div class="confirm-btns">
+      <button class="cancel-btn" onclick="closeConfirm()">Cancelar</button>
+      <button class="ok-btn" id="confirmOk">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<input type="file" id="cameraInput" accept="image/*" capture="environment" multiple style="display:none">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<script>
+'use strict';
+const { jsPDF } = window.jspdf;
+
+// State
+let groups = []; // [{id, title, photos: [{data, id}]}]
+let activeGroupId = null;
+let nextId = 1;
+
+// DOM refs
+const titlesList = document.getElementById('titlesList');
+const emptyState = document.getElementById('emptyState');
+const newTitleInput = document.getElementById('newTitleInput');
+const btnAddTitle = document.getElementById('btnAddTitle');
+const btnPdf = document.getElementById('btnPdf');
+const btnClear = document.getElementById('btnClear');
+const cameraInput = document.getElementById('cameraInput');
+const nroObra = document.getElementById('nroObra');
+const obsObra = document.getElementById('obsObra');
+const fechaHoy = document.getElementById('fechaHoy');
+const toast = document.getElementById('toast');
+const lightbox = document.getElementById('lightbox');
+const lightboxImg = document.getElementById('lightboxImg');
+const lightboxTitle = document.getElementById('lightboxTitle');
+const confirmOverlay = document.getElementById('confirmOverlay');
+const confirmMsg = document.getElementById('confirmMsg');
+const confirmOk = document.getElementById('confirmOk');
+const darkToggle = document.getElementById('darkToggle');
+
+// Date
+function setFecha() {
+  const d = new Date();
+  const opts = { weekday:'long', day:'numeric', month:'long', year:'numeric' };
+  fechaHoy.textContent = d.toLocaleDateString('es-AR', opts);
+}
+setFecha();
+
+// Dark mode
+function initDark() {
+  const pref = localStorage.getItem('rf-dark');
+  if (pref === '1') document.body.classList.add('dark');
+  updateDarkIcon();
+}
+function updateDarkIcon() {
+  darkToggle.textContent = document.body.classList.contains('dark') ? '☀️' : '🌙';
+}
+darkToggle.addEventListener('click', () => {
+  document.body.classList.toggle('dark');
+  localStorage.setItem('rf-dark', document.body.classList.contains('dark') ? '1' : '0');
+  updateDarkIcon();
+});
+initDark();
+
+// Toast
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// Confirm dialog
+let confirmCb = null;
+function showConfirm(msg, cb) {
+  confirmMsg.textContent = msg;
+  confirmCb = cb;
+  confirmOverlay.classList.add('active');
+}
+function closeConfirm() {
+  confirmOverlay.classList.remove('active');
+  confirmCb = null;
+}
+confirmOk.addEventListener('click', () => {
+  if (confirmCb) confirmCb();
+  closeConfirm();
+});
+
+// Lightbox
+function openLightbox(src, title) {
+  lightboxImg.src = src;
+  lightboxTitle.textContent = title;
+  lightbox.classList.add('active');
+}
+function closeLightbox() {
+  lightbox.classList.remove('active');
+  lightboxImg.src = '';
+}
+lightbox.addEventListener('click', (e) => {
+  if (e.target === lightbox) closeLightbox();
+});
+
+// Add title
+function addTitle() {
+  const name = newTitleInput.value.trim();
+  if (!name) { newTitleInput.focus(); return; }
+  groups.push({ id: nextId++, title: name, photos: [] });
+  newTitleInput.value = '';
+  render();
+  showToast('Título agregado');
+}
+btnAddTitle.addEventListener('click', addTitle);
+newTitleInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') addTitle();
+});
+
+// Camera
+function openCamera(groupId) {
+  activeGroupId = groupId;
+  cameraInput.click();
+}
+
+cameraInput.addEventListener('change', (e) => {
+  const files = e.target.files;
+  if (!files.length || activeGroupId === null) return;
+  const group = groups.find(g => g.id === activeGroupId);
+  if (!group) return;
+
+  let loaded = 0;
+  const total = files.length;
+
+  for (let i = 0; i < files.length; i++) {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      // Compress image
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 1600;
+        let w = img.width, h = img.height;
+        if (w > MAX || h > MAX) {
+          if (w > h) { h = Math.round(h * MAX / w); w = MAX; }
+          else { w = Math.round(w * MAX / h); h = MAX; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL('image/jpeg', 0.7);
+        group.photos.push({ data: compressed, id: nextId++ });
+        loaded++;
+        if (loaded === total) {
+          render();
+          showToast(total === 1 ? 'Foto agregada' : `${total} fotos agregadas`);
+        }
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(files[i]);
+  }
+  cameraInput.value = '';
+});
+
+// Delete photo
+function deletePhoto(groupId, photoId) {
+  const group = groups.find(g => g.id === groupId);
+  if (!group) return;
+  group.photos = group.photos.filter(p => p.id !== photoId);
+  render();
+}
+
+// Delete group
+function deleteGroup(groupId) {
+  const group = groups.find(g => g.id === groupId);
+  if (!group) return;
+  showConfirm(`¿Eliminar "${group.title}" y sus ${group.photos.length} foto(s)?`, () => {
+    groups = groups.filter(g => g.id !== groupId);
+    render();
+    showToast('Título eliminado');
+  });
+}
+
+// Render
+function render() {
+  const totalPhotos = groups.reduce((s, g) => s + g.photos.length, 0);
+  emptyState.style.display = groups.length ? 'none' : 'block';
+  btnPdf.disabled = totalPhotos === 0;
+  btnClear.disabled = groups.length === 0;
+
+  titlesList.innerHTML = groups.map(g => `
+    <div class="title-card">
+      <div class="title-header">
+        <span class="title-name">${esc(g.title)}</span>
+        <span class="title-count">${g.photos.length} foto${g.photos.length !== 1 ? 's' : ''}</span>
+        <div class="title-actions">
+          <button class="btn-icon" onclick="openCamera(${g.id})" aria-label="Sacar foto">📷</button>
+          <button class="btn-icon danger" onclick="deleteGroup(${g.id})" aria-label="Eliminar">🗑</button>
+        </div>
+      </div>
+      ${g.photos.length ? `
+        <div class="photo-grid">
+          ${g.photos.map(p => `
+            <div class="photo-thumb" onclick="openLightbox('${p.data}','${esc(g.title)}')">
+              <img src="${p.data}" alt="" loading="lazy">
+              <button class="delete-photo" onclick="event.stopPropagation();deletePhoto(${g.id},${p.id})">✕</button>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      <button class="btn-camera" onclick="openCamera(${g.id})">📷 Sacar foto</button>
+    </div>
+  `).join('');
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+// Generate PDF
+btnPdf.addEventListener('click', async () => {
+  const totalPhotos = groups.reduce((s, g) => s + g.photos.length, 0);
+  if (!totalPhotos) return;
+
+  btnPdf.textContent = 'Generando...';
+  btnPdf.disabled = true;
+
+  await new Promise(r => setTimeout(r, 50));
+
+  try {
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pw = 210, ph = 297;
+    const margin = 12;
+    const contentW = pw - margin * 2;
+    let first = true;
+
+    const obra = nroObra.value.trim();
+    const obs = obsObra.value.trim();
+    const fecha = new Date().toLocaleDateString('es-AR');
+
+    for (const group of groups) {
+      for (const photo of group.photos) {
+        if (!first) pdf.addPage();
+        first = false;
+
+        // Header bar
+        pdf.setFillColor(37, 99, 235);
+        pdf.rect(0, 0, pw, 18, 'F');
+        pdf.setTextColor(255, 255, 255);
+        pdf.setFontSize(11);
+        pdf.setFont('helvetica', 'bold');
+        pdf.text('REGISTRO FOTOGRÁFICO', margin, 12);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(9);
+        pdf.text(fecha, pw - margin, 12, { align: 'right' });
+
+        // Obra + obs line
+        let y = 24;
+        pdf.setTextColor(60, 60, 60);
+        pdf.setFontSize(9);
+        let infoLine = '';
+        if (obra) infoLine += `Obra: ${obra}`;
+        if (obs) infoLine += (infoLine ? '  |  ' : '') + obs;
+        if (infoLine) {
+          pdf.text(infoLine, margin, y);
+          y += 6;
+        }
+
+        // Title
+        pdf.setTextColor(30, 30, 30);
+        pdf.setFontSize(13);
+        pdf.setFont('helvetica', 'bold');
+        const titleLines = pdf.splitTextToSize(group.title, contentW);
+        pdf.text(titleLines, margin, y + 4);
+        y += titleLines.length * 6 + 8;
+
+        // Photo
+        const img = new Image();
+        await new Promise((resolve) => {
+          img.onload = resolve;
+          img.src = photo.data;
+        });
+
+        const imgRatio = img.width / img.height;
+        const availH = ph - y - margin;
+        let imgW = contentW;
+        let imgH = imgW / imgRatio;
+
+        if (imgH > availH) {
+          imgH = availH;
+          imgW = imgH * imgRatio;
+        }
+
+        const imgX = margin + (contentW - imgW) / 2;
+        pdf.addImage(photo.data, 'JPEG', imgX, y, imgW, imgH);
+      }
+    }
+
+    const blob = pdf.output('blob');
+    const url = URL.createObjectURL(blob);
+    const fileName = `Registro_Obra${obra ? '_' + obra : ''}_${fecha.replace(/\//g, '-')}.pdf`;
+
+    // Try share (mobile), fallback download
+    if (navigator.share && navigator.canShare) {
+      const file = new File([blob], fileName, { type: 'application/pdf' });
+      try {
+        await navigator.share({ files: [file], title: 'Registro Fotográfico' });
+      } catch (err) {
+        if (err.name !== 'AbortError') downloadBlob(url, fileName);
+      }
+    } else {
+      downloadBlob(url, fileName);
+    }
+
+    showToast('PDF generado');
+  } catch (err) {
+    console.error(err);
+    showToast('Error al generar PDF');
+  }
+
+  btnPdf.innerHTML = 'Generar PDF';
+  btnPdf.disabled = false;
+});
+
+function downloadBlob(url, name) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// Clear all
+btnClear.addEventListener('click', () => {
+  showConfirm('¿Limpiar todo el registro?', () => {
+    groups = [];
+    render();
+    showToast('Registro limpiado');
+  });
+});
+
+// Init
+render();
+</script>
+</body>
+</html>
