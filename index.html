@@ -1312,46 +1312,31 @@ async function exportXlsx(){
 async function shareWhatsApp(){
   var mats = Object.keys(grilla);
   if(!mats.length){ toast('No hay datos','err'); return; }
-  if(typeof XLSX === 'undefined'){
-    toast('Cargando Excel...');
-    try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); }
-    catch(e){ toast('Error cargando Excel','err'); return; }
-  }
-  var blob = generateXlsxBlob();
-  var fileName = getXlsxFileName();
-  var xlsxFile;
-  try{ xlsxFile = new File([blob], fileName, {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); }catch(e){ xlsxFile = null; }
+  var data = buildXlsxData();
+  var csv = data.map(function(row){
+    return row.map(function(c){
+      var s = (c===null||c===undefined)?'':String(c);
+      return s.indexOf(',')>=0||s.indexOf('"')>=0||s.indexOf('\n')>=0 ? '"'+s.replace(/"/g,'""')+'"' : s;
+    }).join(',');
+  }).join('\n');
+  var csvBlob = new Blob(['﻿'+csv], {type:'text/csv;charset=utf-8'});
+  var csvName = 'piqueteo_' + (obraInfo.obra||'obra').replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ]/g,'_').slice(0,20) + '_' + today() + '.csv';
+  var csvFile;
+  try{ csvFile = new File([csvBlob], csvName, {type:'text/csv'}); }catch(e){ csvFile = null; }
 
-  var canShareFiles = false;
-  try{ canShareFiles = navigator.canShare && navigator.canShare({files:[xlsxFile]}); }catch(e){}
-
-  if(canShareFiles){
+  if(csvFile && navigator.share){
     try{
-      await navigator.share({ files: [xlsxFile] });
+      await navigator.share({ files: [csvFile] });
       return;
     }catch(e){}
   }
-
-  var url = URL.createObjectURL(blob);
+  var url = URL.createObjectURL(csvBlob);
   var a = document.createElement('a');
-  a.href = url; a.download = fileName;
+  a.href = url; a.download = csvName;
   document.body.appendChild(a); a.click();
   document.body.removeChild(a);
   setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
-
-  var grand = 0;
-  mats.forEach(function(m){ grand += Object.values(grilla[m].piquetes).reduce(function(a,b){return a+b;},0); });
-  var text = '📐 *PIQUETEO DE MATERIALES*\n';
-  text += '🏗️ Obra: ' + (obraInfo.obra||'-') + '\n';
-  text += '👷 Cuadrilla: ' + (obraInfo.cuadrilla||'-') + '\n';
-  if(obraInfo.grafo) text += '📋 GRAFO: ' + obraInfo.grafo + '\n';
-  text += '📅 ' + new Date().toLocaleDateString('es-AR') + '\n';
-  text += '📊 ' + mats.length + ' matrículas · ' + piquetes.length + ' piquetes · ' + grand + ' unidades\n';
-  text += '\n📎 _Adjuntá el Excel que se descargó_';
-  toast('El Excel se descargó. Adjuntalo en WhatsApp con el 📎','info');
-  setTimeout(function(){
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
-  }, 1500);
+  toast('CSV descargado');
 }
 
 // ── CLEAR ──
