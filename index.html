@@ -1310,52 +1310,49 @@ async function exportXlsx(){
 
 // ── SHARE WHATSAPP (XLSX) ──
 async function shareWhatsApp(){
-  const mats = Object.keys(grilla);
+  var mats = Object.keys(grilla);
   if(!mats.length){ toast('No hay datos','err'); return; }
   if(typeof XLSX === 'undefined'){
     toast('Cargando Excel...');
     try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); }
     catch(e){ toast('Error cargando Excel','err'); return; }
   }
-  const blob = generateXlsxBlob();
-  const fileName = getXlsxFileName();
-  const xlsxFile = new File([blob], fileName, {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  var blob = generateXlsxBlob();
+  var fileName = getXlsxFileName();
+  var xlsxFile;
+  try{ xlsxFile = new File([blob], fileName, {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); }catch(e){ xlsxFile = null; }
 
-  if(navigator.canShare && navigator.canShare({files:[xlsxFile]})){
-    navigator.share({
-      title: 'Piqueteo - ' + (obraInfo.obra||''),
-      text: '📐 Piqueteo: ' + (obraInfo.obra||'') + ' - ' + (obraInfo.cuadrilla||'') + ' (' + new Date().toLocaleDateString('es-AR') + ')',
-      files: [xlsxFile]
-    }).catch(function(){ fallbackShare(blob, fileName); });
-  } else {
-    fallbackShare(blob, fileName);
+  var shared = false;
+  if(xlsxFile && navigator.share){
+    try{
+      await navigator.share({
+        title: 'Piqueteo - ' + (obraInfo.obra||''),
+        text: '📐 Piqueteo: ' + (obraInfo.obra||'') + ' - ' + (obraInfo.cuadrilla||'') + ' (' + new Date().toLocaleDateString('es-AR') + ')',
+        files: [xlsxFile]
+      });
+      shared = true;
+    }catch(e){ shared = false; }
   }
-}
+  if(!shared){
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
 
-function fallbackShare(blob, fileName){
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = fileName;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-
-  const mats = Object.keys(grilla);
-  let grand = 0;
-  mats.forEach(function(m){ grand += Object.values(grilla[m].piquetes).reduce(function(a,b){return a+b;},0); });
-
-  let text = '📐 *PIQUETEO DE MATERIALES*\n';
-  text += '🏗️ Obra: ' + (obraInfo.obra||'-') + '\n';
-  text += '👷 Cuadrilla: ' + (obraInfo.cuadrilla||'-') + '\n';
-  if(obraInfo.grafo) text += '📋 GRAFO: ' + obraInfo.grafo + '\n';
-  text += '📅 ' + new Date().toLocaleDateString('es-AR') + '\n';
-  text += '📊 ' + mats.length + ' matrículas · ' + piquetes.length + ' piquetes · ' + grand + ' unidades\n';
-  text += '\n📎 _Archivo Excel adjunto_';
-
-  setTimeout(function(){
+    var grand = 0;
+    mats.forEach(function(m){ grand += Object.values(grilla[m].piquetes).reduce(function(a,b){return a+b;},0); });
+    var text = '📐 *PIQUETEO DE MATERIALES*\n';
+    text += '🏗️ Obra: ' + (obraInfo.obra||'-') + '\n';
+    text += '👷 Cuadrilla: ' + (obraInfo.cuadrilla||'-') + '\n';
+    if(obraInfo.grafo) text += '📋 GRAFO: ' + obraInfo.grafo + '\n';
+    text += '📅 ' + new Date().toLocaleDateString('es-AR') + '\n';
+    text += '📊 ' + mats.length + ' matrículas · ' + piquetes.length + ' piquetes · ' + grand + ' unidades\n';
+    text += '\n📎 _Adjuntá el Excel descargado_';
     window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
-    toast('Excel descargado — adjuntalo en WhatsApp');
-  }, 500);
+    toast('Excel guardado — adjuntalo en WhatsApp');
+  }
 }
 
 // ── CLEAR ──
