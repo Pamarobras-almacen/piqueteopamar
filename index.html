@@ -1322,30 +1322,36 @@ async function shareWhatsApp(){
   var xlsxFile;
   try{ xlsxFile = new File([blob], fileName, {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); }catch(e){ xlsxFile = null; }
 
-  try{
-    await navigator.share({
-      files: [xlsxFile]
-    });
-  }catch(e){
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url; a.download = fileName;
-    document.body.appendChild(a); a.click();
-    document.body.removeChild(a);
-    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  var canShareFiles = false;
+  try{ canShareFiles = navigator.canShare && navigator.canShare({files:[xlsxFile]}); }catch(e){}
 
-    var grand = 0;
-    mats.forEach(function(m){ grand += Object.values(grilla[m].piquetes).reduce(function(a,b){return a+b;},0); });
-    var text = '📐 *PIQUETEO DE MATERIALES*\n';
-    text += '🏗️ Obra: ' + (obraInfo.obra||'-') + '\n';
-    text += '👷 Cuadrilla: ' + (obraInfo.cuadrilla||'-') + '\n';
-    if(obraInfo.grafo) text += '📋 GRAFO: ' + obraInfo.grafo + '\n';
-    text += '📅 ' + new Date().toLocaleDateString('es-AR') + '\n';
-    text += '📊 ' + mats.length + ' matrículas · ' + piquetes.length + ' piquetes · ' + grand + ' unidades\n';
-    text += '\n📎 _Adjuntá el Excel descargado_';
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
-    toast('Excel guardado — adjuntalo en WhatsApp');
+  if(canShareFiles){
+    try{
+      await navigator.share({ files: [xlsxFile] });
+      return;
+    }catch(e){}
   }
+
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = fileName;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+
+  var grand = 0;
+  mats.forEach(function(m){ grand += Object.values(grilla[m].piquetes).reduce(function(a,b){return a+b;},0); });
+  var text = '📐 *PIQUETEO DE MATERIALES*\n';
+  text += '🏗️ Obra: ' + (obraInfo.obra||'-') + '\n';
+  text += '👷 Cuadrilla: ' + (obraInfo.cuadrilla||'-') + '\n';
+  if(obraInfo.grafo) text += '📋 GRAFO: ' + obraInfo.grafo + '\n';
+  text += '📅 ' + new Date().toLocaleDateString('es-AR') + '\n';
+  text += '📊 ' + mats.length + ' matrículas · ' + piquetes.length + ' piquetes · ' + grand + ' unidades\n';
+  text += '\n📎 _Adjuntá el Excel que se descargó_';
+  toast('El Excel se descargó. Adjuntalo en WhatsApp con el 📎','info');
+  setTimeout(function(){
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  }, 1500);
 }
 
 // ── CLEAR ──
