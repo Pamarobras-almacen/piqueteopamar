@@ -12,9 +12,9 @@
   --surface-alt: #e8ecf1;
   --text: #1a1a2e;
   --text-sec: #5a6577;
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --accent-soft: #dbeafe;
+  --accent: #2d6a4f;
+  --accent-hover: #40916c;
+  --accent-soft: #d8f3dc;
   --danger: #dc2626;
   --danger-soft: #fee2e2;
   --border: #d1d5db;
@@ -27,9 +27,9 @@
   --surface-alt: #243147;
   --text: #e2e8f0;
   --text-sec: #8896ab;
-  --accent: #3b82f6;
-  --accent-hover: #60a5fa;
-  --accent-soft: #1e3a5f;
+  --accent: #40916c;
+  --accent-hover: #52b788;
+  --accent-soft: #1b4332;
   --danger: #ef4444;
   --danger-soft: #3b1515;
   --border: #2d3f56;
@@ -201,8 +201,26 @@ body {
 .photo-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-  padding: 3px;
+  gap: 8px;
+  padding: 6px;
+}
+.photo-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.photo-caption {
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+}
+.photo-caption:focus {
+  border-color: var(--accent);
 }
 .photo-thumb {
   position: relative;
@@ -977,7 +995,7 @@ cameraInput.addEventListener('change', (e) => {
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
         const compressed = canvas.toDataURL('image/jpeg', 0.7);
-        group.photos.push({ data: compressed, id: nextId++ });
+        group.photos.push({ data: compressed, id: nextId++, caption: '' });
         loaded++;
         if (loaded === total) {
           render();
@@ -1030,9 +1048,12 @@ function render() {
       ${g.photos.length ? `
         <div class="photo-grid">
           ${g.photos.map(p => `
-            <div class="photo-thumb" onclick="openLightbox('${p.data}','${esc(g.title)}')">
-              <img src="${p.data}" alt="" loading="lazy">
-              <button class="delete-photo" onclick="event.stopPropagation();deletePhoto(${g.id},${p.id})">✕</button>
+            <div class="photo-item">
+              <div class="photo-thumb" onclick="openLightbox('${p.data}','${esc(g.title)}')">
+                <img src="${p.data}" alt="" loading="lazy">
+                <button class="delete-photo" onclick="event.stopPropagation();deletePhoto(${g.id},${p.id})">✕</button>
+              </div>
+              <input type="text" class="photo-caption" placeholder="Descripción de la foto..." value="${esc(p.caption || '')}" onchange="updateCaption(${g.id},${p.id},this.value)" onclick="event.stopPropagation()">
             </div>
           `).join('')}
         </div>
@@ -1044,6 +1065,13 @@ function render() {
 
 function esc(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+function updateCaption(groupId, photoId, value) {
+  const group = groups.find(g => g.id === groupId);
+  if (!group) return;
+  const photo = group.photos.find(p => p.id === photoId);
+  if (photo) photo.caption = value;
 }
 
 // Generate PDF
@@ -1080,15 +1108,12 @@ btnPdf.addEventListener('click', async () => {
         first = false;
 
         // Header bar
-        pdf.setFillColor(37, 99, 235);
+        pdf.setFillColor(45, 106, 79);
         pdf.rect(0, 0, pw, 18, 'F');
         pdf.setTextColor(255, 255, 255);
         pdf.setFontSize(11);
         pdf.setFont('helvetica', 'bold');
-        pdf.text('REGISTRO FOTOGRÁFICO', margin, 12);
-        pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(9);
-        pdf.text(fecha, pw - margin, 12, { align: 'right' });
+        pdf.text('REGISTRO FOTOGRÁFICO', pw / 2, 12, { align: 'center' });
 
         // Obra + obs line
         let y = 24;
@@ -1107,7 +1132,7 @@ btnPdf.addEventListener('click', async () => {
         pdf.setFontSize(13);
         pdf.setFont('helvetica', 'bold');
         const titleLines = pdf.splitTextToSize(group.title, contentW);
-        pdf.text(titleLines, margin, y + 4);
+        pdf.text(titleLines, pw / 2, y + 4, { align: 'center' });
         y += titleLines.length * 6 + 8;
 
         // Photo
@@ -1118,7 +1143,8 @@ btnPdf.addEventListener('click', async () => {
         });
 
         const imgRatio = img.width / img.height;
-        const availH = ph - y - margin;
+        const captionSpace = (photo.caption && photo.caption.trim()) ? 12 : 0;
+        const availH = ph - y - margin - captionSpace;
         let imgW = contentW;
         let imgH = imgW / imgRatio;
 
@@ -1129,6 +1155,17 @@ btnPdf.addEventListener('click', async () => {
 
         const imgX = margin + (contentW - imgW) / 2;
         pdf.addImage(photo.data, 'JPEG', imgX, y, imgW, imgH);
+        y += imgH;
+
+        // Caption
+        if (photo.caption && photo.caption.trim()) {
+          y += 4;
+          pdf.setTextColor(60, 60, 60);
+          pdf.setFontSize(10);
+          pdf.setFont('helvetica', 'italic');
+          const capLines = pdf.splitTextToSize(photo.caption.trim(), contentW);
+          pdf.text(capLines, pw / 2, y, { align: 'center' });
+        }
       }
     }
 
