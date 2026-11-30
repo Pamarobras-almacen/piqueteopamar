@@ -1316,8 +1316,8 @@ async function shareWhatsApp(){
   var csv = data.map(function(row){
     return row.map(function(c){
       var s = (c===null||c===undefined)?'':String(c);
-      return s.indexOf(',')>=0||s.indexOf('"')>=0||s.indexOf('\n')>=0 ? '"'+s.replace(/"/g,'""')+'"' : s;
-    }).join(',');
+      return s.indexOf(';')>=0||s.indexOf('"')>=0||s.indexOf('\n')>=0 ? '"'+s.replace(/"/g,'""')+'"' : s;
+    }).join(';');
   }).join('\n');
   var csvBlob = new Blob(['﻿'+csv], {type:'text/csv;charset=utf-8'});
   var csvName = 'piqueteo_' + (obraInfo.obra||'obra').replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ]/g,'_').slice(0,20) + '_' + today() + '.csv';
