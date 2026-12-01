@@ -1252,14 +1252,15 @@ function buildXlsxData(){
   mats.forEach(mat => {
     const row = grilla[mat];
     let total = 0;
-    const vals = piquetes.map(p => { const v = row.piquetes[p]||0; total+=v; return v; });
+    const vals = piquetes.map(p => { const v = row.piquetes[p]||0; total+=v; return v===0?'':v; });
     const flech = row.flechado ? 'SI' : '';
     rows.push([mat, row.desc].concat(vals).concat([total, flech]));
   });
   // Totals row
-  const totR = ['','TOTALES'].concat(piquetes.map(p =>
-    mats.reduce((s,m) => s + (grilla[m].piquetes[p]||0), 0)
-  ));
+  const totR = ['','TOTALES'].concat(piquetes.map(p => {
+    var t = mats.reduce((s,m) => s + (grilla[m].piquetes[p]||0), 0);
+    return t===0?'':t;
+  }));
   totR.push(mats.reduce((s,m) => s + Object.values(grilla[m].piquetes).reduce((a,b)=>a+b,0), 0));
   totR.push('');
   rows.push(totR);
