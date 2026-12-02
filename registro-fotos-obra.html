@@ -219,8 +219,19 @@ body {
   color: var(--text);
   outline: none;
 }
-.photo-caption:focus {
+.photo-caption:focus, .photo-title-input:focus {
   border-color: var(--accent);
+}
+.photo-title-input {
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
 }
 .photo-thumb {
   position: relative;
@@ -1060,7 +1071,7 @@ cameraInput.addEventListener('change', (e) => {
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
         const compressed = canvas.toDataURL('image/jpeg', 0.7);
-        group.photos.push({ data: compressed, id: nextId++, caption: '' });
+        group.photos.push({ data: compressed, id: nextId++, title: '', caption: '' });
         loaded++;
         if (loaded === total) {
           render();
@@ -1118,7 +1129,8 @@ function render() {
                 <img src="${p.data}" alt="" loading="lazy">
                 <button class="delete-photo" onclick="event.stopPropagation();deletePhoto(${g.id},${p.id})">✕</button>
               </div>
-              <input type="text" class="photo-caption" placeholder="Descripción de la foto..." value="${esc(p.caption || '')}" onchange="updateCaption(${g.id},${p.id},this.value)" onclick="event.stopPropagation()">
+              <input type="text" class="photo-title-input" placeholder="Título (ej: 9/1200)" value="${esc(p.title || '')}" onchange="updatePhotoField(${g.id},${p.id},'title',this.value)" onclick="event.stopPropagation()">
+              <input type="text" class="photo-caption" placeholder="Descripción..." value="${esc(p.caption || '')}" onchange="updatePhotoField(${g.id},${p.id},'caption',this.value)" onclick="event.stopPropagation()">
             </div>
           `).join('')}
         </div>
@@ -1133,12 +1145,12 @@ function esc(s) {
   return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
 }
 
-function updateCaption(groupId, photoId, value) {
+function updatePhotoField(groupId, photoId, field, value) {
   const group = groups.find(g => g.id === groupId);
   if (!group) return;
   const photo = group.photos.find(p => p.id === photoId);
   if (photo) {
-    photo.caption = value;
+    photo[field] = value;
     saveData();
   }
 }
@@ -1196,11 +1208,12 @@ btnPdf.addEventListener('click', async () => {
           y += 6;
         }
 
-        // Title
+        // Title (per-photo title if set, otherwise group title)
+        const displayTitle = (photo.title && photo.title.trim()) ? photo.title.trim() : group.title;
         pdf.setTextColor(30, 30, 30);
         pdf.setFontSize(13);
         pdf.setFont('helvetica', 'bold');
-        const titleLines = pdf.splitTextToSize(group.title, contentW);
+        const titleLines = pdf.splitTextToSize(displayTitle, contentW);
         pdf.text(titleLines, pw / 2, y + 4, { align: 'center' });
         y += titleLines.length * 6 + 8;
 
@@ -1212,7 +1225,7 @@ btnPdf.addEventListener('click', async () => {
         });
 
         const imgRatio = img.width / img.height;
-        const captionSpace = (photo.caption && photo.caption.trim()) ? 12 : 0;
+        const captionSpace = (photo.caption && photo.caption.trim()) ? 16 : 0;
         const availH = ph - y - margin - captionSpace;
         let imgW = contentW;
         let imgH = imgW / imgRatio;
@@ -1230,7 +1243,7 @@ btnPdf.addEventListener('click', async () => {
         if (photo.caption && photo.caption.trim()) {
           y += 4;
           pdf.setTextColor(60, 60, 60);
-          pdf.setFontSize(10);
+          pdf.setFontSize(12);
           pdf.setFont('helvetica', 'italic');
           const capLines = pdf.splitTextToSize(photo.caption.trim(), contentW);
           pdf.text(capLines, pw / 2, y, { align: 'center' });
