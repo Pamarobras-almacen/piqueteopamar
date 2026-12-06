@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Control de Inventario - PAMAR</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
@@ -20,7 +20,8 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
 .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:var(--sombra)}
 .card h3{font-size:14px;color:var(--azul);margin-bottom:10px}
 label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px}
-input,select{width:100%;padding:10px 12px;border:1.5px solid var(--gris2);border-radius:8px;font-size:14px;margin-bottom:10px;-webkit-appearance:none}
+input[type="text"],input[type="number"],select{width:100%;padding:10px 12px;border:1.5px solid var(--gris2);border-radius:8px;font-size:16px;margin-bottom:10px;-webkit-appearance:none;appearance:none;background:#fff}
+select{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2364748b' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
 input:focus,select:focus{outline:none;border-color:var(--azul2);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
 .btn{display:block;width:100%;padding:12px;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;text-align:center;transition:.2s}
 .btn-primary{background:var(--azul2);color:#fff}
@@ -167,6 +168,11 @@ input:focus,select:focus{outline:none;border-color:var(--azul2);box-shadow:0 0 0
 <h3>Materiales en esta ubicación</h3>
 <div id="listaPosicion"></div>
 </div>
+
+<div class="card" id="cardProgreso" style="display:none">
+<button class="btn btn-primary" onclick="guardarProgreso()">💾 Guardar Progreso</button>
+<div id="msgGuardado" style="display:none;text-align:center;margin-top:8px;color:#16a34a;font-weight:700;font-size:13px">✅ Guardado correctamente</div>
+</div>
 </div>
 </div>
 
@@ -212,8 +218,10 @@ let scanning = false;
 
 // --- TABS ---
 function showTab(t){
-  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',['generar','escanear','inventario'][i]===t));
-  document.querySelectorAll('.section').forEach((s,i)=>s.classList.toggle('active',['secGenerar','secEscanear','secInventario'][i]===document.getElementById('sec'+t.charAt(0).toUpperCase()+t.slice(1)).id));
+  const tabs={'generar':0,'escanear':1,'inventario':2};
+  const secs=['secGenerar','secEscanear','secInventario'];
+  document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('active',i===tabs[t]));
+  secs.forEach((id,i)=>{document.getElementById(id).classList.toggle('active',i===tabs[t])});
   if(t==='inventario') renderInventario();
   if(t!=='escanear' && stream){ stopScanner(); }
 }
@@ -304,6 +312,7 @@ function abrirEstanteria(letra){
   document.getElementById('letraActual').textContent=letra;
   document.getElementById('panelCarga').style.display='block';
   document.getElementById('cardMaterial').style.display='none';
+  document.getElementById('cardProgreso').style.display='block';
   document.querySelectorAll('.nivel-btn').forEach(b=>b.classList.remove('active'));
   renderPosicion();
 }
@@ -463,6 +472,13 @@ function limpiarInventario(){
 }
 
 function guardar(){localStorage.setItem('inv_pamar',JSON.stringify(inventario))}
+
+function guardarProgreso(){
+  guardar();
+  const msg=document.getElementById('msgGuardado');
+  msg.style.display='block';
+  setTimeout(()=>{msg.style.display='none'},2500);
+}
 
 // --- INIT ---
 initLetras();
