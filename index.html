@@ -236,6 +236,17 @@ body.dark .dark-toggle{font-size:16px;padding:5px 8px}
     </p>
   </div>
 
+  <div class="card">
+    <h4>➕ Agregar material</h4>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input type="text" id="cfg-mat-num" placeholder="Nº matrícula (ej: 12345)" inputmode="numeric" style="padding:8px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--card)">
+      <input type="text" id="cfg-mat-desc" placeholder="Descripción del material…" style="padding:8px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--card)">
+      <button class="btn-primary" onclick="addCustomMaterial()">Agregar</button>
+    </div>
+    <div id="cfg-mat-msg" style="font-size:12px;margin-top:6px;display:none"></div>
+    <div id="cfg-custom-list" style="margin-top:10px"></div>
+  </div>
+
   <button class="btn-primary" style="background:var(--accent)" onclick="showScreen('setup')">📋 Ir a relevamientos</button>
 </div>
 
@@ -423,6 +434,7 @@ function loadDarkPref(){
 document.addEventListener('DOMContentLoaded', () => {
   loadDarkPref();
   loadMateriales();
+  loadCustomMaterials();
   loadLastCuadrilla();
   initFechaDefault();
   renderSaved();
@@ -444,7 +456,7 @@ function showScreen(name){
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById('screen-' + name);
   if(el) el.classList.add('active');
-  if(name === 'config') updateDataStatus();
+  if(name === 'config'){ updateDataStatus(); renderCustomList(); }
   if(name === 'setup') renderSaved();
 }
 
@@ -538,6 +550,68 @@ function loadMateriales(){
 }
 
 
+
+// ── CUSTOM MATERIALS ──
+function getCustomMaterials(){
+  try { return JSON.parse(localStorage.getItem('piq_custom_mats')||'[]'); } catch(e){ return []; }
+}
+function saveCustomMaterials(list){
+  localStorage.setItem('piq_custom_mats', JSON.stringify(list));
+}
+function loadCustomMaterials(){
+  var customs = getCustomMaterials();
+  customs.forEach(function(c){
+    if(!MATERIALES.find(m => m.matricula === c.matricula)){
+      MATERIALES.push({matricula: c.matricula, descripcion: c.descripcion, flechado: 0});
+    }
+  });
+}
+function addCustomMaterial(){
+  var num = document.getElementById('cfg-mat-num').value.trim();
+  var desc = document.getElementById('cfg-mat-desc').value.trim().toUpperCase();
+  var msg = document.getElementById('cfg-mat-msg');
+  if(!num){ showCfgMsg('Ingresá el número de matrícula','#e74c3c'); return; }
+  if(!desc){ showCfgMsg('Ingresá la descripción','#e74c3c'); return; }
+  var exists = MATERIALES.find(m => m.matricula === num);
+  if(exists){ showCfgMsg('Ya existe: ' + exists.descripcion,'#e67e22'); return; }
+  MATERIALES.push({matricula: num, descripcion: desc, flechado: 0});
+  var customs = getCustomMaterials();
+  customs.push({matricula: num, descripcion: desc});
+  saveCustomMaterials(customs);
+  document.getElementById('cfg-mat-num').value = '';
+  document.getElementById('cfg-mat-desc').value = '';
+  showCfgMsg('✅ Material ' + num + ' agregado','#27ae60');
+  renderCustomList();
+  updateDataStatus();
+}
+function showCfgMsg(text, color){
+  var el = document.getElementById('cfg-mat-msg');
+  el.style.display = 'block';
+  el.style.color = color;
+  el.textContent = text;
+  setTimeout(function(){ el.style.display = 'none'; }, 3000);
+}
+function removeCustomMaterial(num){
+  var customs = getCustomMaterials().filter(c => c.matricula !== num);
+  saveCustomMaterials(customs);
+  MATERIALES = MATERIALES.filter(m => m.matricula !== num);
+  renderCustomList();
+  updateDataStatus();
+  showCfgMsg('Material ' + num + ' eliminado','#e74c3c');
+}
+function renderCustomList(){
+  var el = document.getElementById('cfg-custom-list');
+  if(!el) return;
+  var customs = getCustomMaterials();
+  if(!customs.length){ el.innerHTML = ''; return; }
+  el.innerHTML = '<div style="font-size:11px;color:var(--gray);margin-bottom:4px;font-weight:600">Materiales agregados manualmente:</div>' +
+    customs.map(function(c){
+      return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px">' +
+        '<span><b>' + c.matricula + '</b> – ' + c.descripcion + '</span>' +
+        '<button onclick="removeCustomMaterial(\'' + c.matricula + '\')" style="background:none;border:none;color:#e74c3c;font-size:16px;cursor:pointer;padding:0 4px">✕</button>' +
+      '</div>';
+    }).join('');
+}
 
 function updateDataStatus(){
   const el = document.getElementById('dataStatus');
