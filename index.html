@@ -254,6 +254,18 @@ body.dark .dark-toggle{font-size:16px;padding:5px 8px}
   </div>
 
   <div class="pf">
+    <label>Fecha</label>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <select id="p-fecha-tipo" onchange="toggleFechaRango()" style="flex:0 0 auto;padding:8px;border-radius:8px;border:1px solid var(--border);background:var(--card);font-size:13px">
+        <option value="unica">Fecha única</option>
+        <option value="rango">Desde - Hasta</option>
+      </select>
+      <input type="date" id="p-fecha-desde" style="flex:1;min-width:120px">
+      <span id="p-fecha-sep" style="display:none;font-size:13px;color:var(--steel)">a</span>
+      <input type="date" id="p-fecha-hasta" style="flex:1;min-width:120px;display:none">
+    </div>
+  </div>
+  <div class="pf">
     <label>Cuadrilla</label>
     <input type="text" id="p-cuadrilla" placeholder="Nombre de cuadrilla…" oninput="renderSaved()">
   </div>
@@ -265,21 +277,6 @@ body.dark .dark-toggle{font-size:16px;padding:5px 8px}
     <label>Dirección</label>
     <input type="text" id="p-direccion" placeholder="Dirección de la obra…">
   </div>
-  <div class="pf">
-    <label>Supervisor</label>
-    <input type="text" id="p-supervisor" placeholder="Nombre del supervisor…">
-  </div>
-  <div class="pf">
-    <label>GRAFO / Pedido</label>
-    <input type="text" id="p-grafo" placeholder="N° de GRAFO o pedido…">
-  </div>
-  <div class="pf">
-    <label>PEP</label>
-    <input type="text" id="p-pep" placeholder="N° de PEP…">
-  </div>
-  <div class="pf">
-    <label>Iniciativa</label>
-    <input type="text" id="p-iniciativa" placeholder="N° de iniciativa…">
   </div>
 
   <button class="btn-primary" onclick="startPiqueteo()">▶️ Empezar relevamiento</button>
@@ -427,6 +424,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadDarkPref();
   loadMateriales();
   loadLastCuadrilla();
+  initFechaDefault();
   renderSaved();
   updateDataStatus();
 
@@ -628,10 +626,8 @@ function startPiqueteo(){
   obraInfo = {
     obra, cuadrilla: cuad,
     direccion: document.getElementById('p-direccion').value.trim(),
-    supervisor: document.getElementById('p-supervisor').value.trim(),
-    grafo: document.getElementById('p-grafo').value.trim(),
-    pep: document.getElementById('p-pep').value.trim(),
-    iniciativa: document.getElementById('p-iniciativa').value.trim()
+    fechaDesde: document.getElementById('p-fecha-desde').value,
+    fechaHasta: document.getElementById('p-fecha-tipo').value==='rango' ? document.getElementById('p-fecha-hasta').value : document.getElementById('p-fecha-desde').value
   };
 
   grilla = {};
@@ -641,10 +637,11 @@ function startPiqueteo(){
 
   showScreen('work');
   document.getElementById('info-obra').textContent = '🏗️ ' + obra;
+  var fechaTxt = getFechaFromObraInfo(obraInfo);
   document.getElementById('info-detail').innerHTML = [
+    fechaTxt ? '📅 ' + esc(fechaTxt) : '',
     cuad ? 'Cuadrilla: ' + esc(cuad) : '',
-    obraInfo.supervisor ? 'Sup: ' + esc(obraInfo.supervisor) : '',
-    obraInfo.grafo ? 'GRAFO: ' + esc(obraInfo.grafo) : ''
+    obraInfo.direccion ? '📍 ' + esc(obraInfo.direccion) : ''
   ].filter(Boolean).join(' · ');
   document.getElementById('headerSub').textContent = obra;
   renderPiquetes();
@@ -1172,7 +1169,7 @@ function renderSaved(){
     return `<div class="saved-item">
       <div class="si-info" onclick="resumeSaved('${it.key}')">
         <div class="si-title">${esc(d.obraInfo.obra||'Sin obra')}</div>
-        <div class="si-meta">${esc(d.obraInfo.cuadrilla||'')} · ${nPiq} piq · ${nMat} mat · ${fecha}</div>
+        <div class="si-meta">${esc(d.obraInfo.cuadrilla||'')} · ${getFechaFromObraInfo(d.obraInfo)||fecha} · ${nPiq} piq · ${nMat} mat</div>
       </div>
       <div class="si-actions">
         <button class="si-del" onclick="deleteSaved('${it.key}')" title="Eliminar">🗑️</button>
@@ -1194,10 +1191,11 @@ function resumeSaved(key){
 
     showScreen('work');
     document.getElementById('info-obra').textContent = '🏗️ ' + (obraInfo.obra||'');
+    var fechaTxt2 = getFechaFromObraInfo(obraInfo);
     document.getElementById('info-detail').innerHTML = [
+      fechaTxt2 ? '📅 ' + esc(fechaTxt2) : '',
       obraInfo.cuadrilla ? 'Cuadrilla: ' + esc(obraInfo.cuadrilla) : '',
-      obraInfo.supervisor ? 'Sup: ' + esc(obraInfo.supervisor) : '',
-      obraInfo.grafo ? 'GRAFO: ' + esc(obraInfo.grafo) : ''
+      obraInfo.direccion ? '📍 ' + esc(obraInfo.direccion) : ''
     ].filter(Boolean).join(' · ');
     document.getElementById('headerSub').textContent = obraInfo.obra||'';
     renderPiquetes();
@@ -1212,6 +1210,38 @@ function deleteSaved(key){
   localStorage.removeItem(key);
   renderSaved();
   toast('Eliminado');
+}
+
+function toggleFechaRango(){
+  var tipo = document.getElementById('p-fecha-tipo').value;
+  document.getElementById('p-fecha-sep').style.display = tipo==='rango'?'inline':'none';
+  document.getElementById('p-fecha-hasta').style.display = tipo==='rango'?'block':'none';
+}
+function initFechaDefault(){
+  var hoy = new Date().toISOString().slice(0,10);
+  document.getElementById('p-fecha-desde').value = hoy;
+  document.getElementById('p-fecha-hasta').value = hoy;
+}
+function getFechaDisplay(){
+  var tipo = document.getElementById('p-fecha-tipo').value;
+  var desde = document.getElementById('p-fecha-desde').value;
+  var hasta = document.getElementById('p-fecha-hasta').value;
+  if(tipo==='rango' && desde && hasta && desde !== hasta){
+    return formatFecha(desde) + ' al ' + formatFecha(hasta);
+  }
+  return desde ? formatFecha(desde) : '';
+}
+function formatFecha(iso){
+  if(!iso) return '';
+  var p = iso.split('-');
+  return p[2]+'/'+p[1]+'/'+p[0];
+}
+function getFechaFromObraInfo(oi){
+  if(!oi) return '';
+  if(oi.fechaHasta && oi.fechaDesde && oi.fechaHasta !== oi.fechaDesde){
+    return formatFecha(oi.fechaDesde) + ' al ' + formatFecha(oi.fechaHasta);
+  }
+  return oi.fechaDesde ? formatFecha(oi.fechaDesde) : '';
 }
 
 function loadLastCuadrilla(){
@@ -1237,13 +1267,11 @@ function buildXlsxData(){
   mats.sort((a,b) => String(a).localeCompare(String(b),'es',{numeric:true}));
   const rows = [];
   // Header info
-  rows.push(['','PEDIDO:', obraInfo.grafo||'']);
-  rows.push(['','GRAFO:', obraInfo.grafo||'']);
-  rows.push(['','INICIATIVA:', obraInfo.iniciativa||'']);
-  rows.push(['','PEP:', obraInfo.pep||'']);
+  var fechaExport = getFechaFromObraInfo(obraInfo);
+  rows.push(['','FECHA:', fechaExport||'']);
   rows.push(['','OBRA:', obraInfo.obra||'']);
-  rows.push(['','SUPERVISOR:', obraInfo.supervisor||'']);
-  rows.push(['','Dirección:', obraInfo.direccion||'']);
+  rows.push(['','CUADRILLA:', obraInfo.cuadrilla||'']);
+  rows.push(['','DIRECCIÓN:', obraInfo.direccion||'']);
   rows.push([]);
   // Column headers
   const header = ['MATRICULA','DESCRIPCION'].concat(piquetes.map(p => p)).concat(['TOTAL','FLECHADO']);
@@ -1254,14 +1282,15 @@ function buildXlsxData(){
     let total = 0;
     const vals = piquetes.map(p => { const v = row.piquetes[p]||0; total+=v; return v===0?'':v; });
     const flech = row.flechado ? 'SI' : '';
-    rows.push([mat, row.desc].concat(vals).concat([total, flech]));
+    rows.push([mat, row.desc].concat(vals).concat([total===0?'':total, flech]));
   });
   // Totals row
   const totR = ['','TOTALES'].concat(piquetes.map(p => {
     var t = mats.reduce((s,m) => s + (grilla[m].piquetes[p]||0), 0);
     return t===0?'':t;
   }));
-  totR.push(mats.reduce((s,m) => s + Object.values(grilla[m].piquetes).reduce((a,b)=>a+b,0), 0));
+  var grandTotal = mats.reduce((s,m) => s + Object.values(grilla[m].piquetes).reduce((a,b)=>a+b,0), 0);
+  totR.push(grandTotal===0?'':grandTotal);
   totR.push('');
   rows.push(totR);
   return rows;
@@ -1271,11 +1300,11 @@ function generateXlsxBlob(){
   const rows = buildXlsxData();
   const ws = XLSX.utils.aoa_to_sheet(rows);
   // Column widths
-  const colCount = rows[8] ? rows[8].length : 5;
+  const colCount = rows[5] ? rows[5].length : 5;
   ws['!cols'] = [{wch:12},{wch:45}];
   for(let i=2;i<colCount;i++) ws['!cols'].push({wch:12});
-  // Bold header row (row index 8)
-  const headerRow = 8;
+  // Bold header row (row index 5 = after 4 info rows + 1 empty)
+  const headerRow = 5;
   for(let c=0;c<colCount;c++){
     const cell = XLSX.utils.encode_cell({r:headerRow,c});
     if(ws[cell]){ if(!ws[cell].s) ws[cell].s = {}; ws[cell].s.font = {bold:true}; }
@@ -1309,7 +1338,7 @@ async function exportXlsx(){
   toast('📥 Excel descargado');
 }
 
-// ── SHARE WHATSAPP (XLSX) ──
+// ── SHARE WHATSAPP (CSV) ──
 async function shareWhatsApp(){
   var mats = Object.keys(grilla);
   if(!mats.length){ toast('No hay datos','err'); return; }
@@ -1320,7 +1349,7 @@ async function shareWhatsApp(){
       return s.indexOf(';')>=0||s.indexOf('"')>=0||s.indexOf('\n')>=0 ? '"'+s.replace(/"/g,'""')+'"' : s;
     }).join(';');
   }).join('\n');
-  var csvBlob = new Blob(['﻿'+csv], {type:'text/csv;charset=utf-8'});
+  var csvBlob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
   var csvName = 'piqueteo_' + (obraInfo.obra||'obra').replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ]/g,'_').slice(0,20) + '_' + today() + '.csv';
   var csvFile;
   try{ csvFile = new File([csvBlob], csvName, {type:'text/csv'}); }catch(e){ csvFile = null; }
