@@ -1543,13 +1543,37 @@ function getXlsxFileName(){
 }
 
 // ── EXPORT XLSX ──
+var _xlsxStyleLoaded = false;
+async function ensureXlsxStyle(){
+  if(_xlsxStyleLoaded) return;
+  // Remove old SheetJS if loaded without style support
+  var oldScript = document.querySelector('script[src*="xlsx"]');
+  if(oldScript && !oldScript.src.includes('xlsx-js-style')){
+    oldScript.remove();
+    window.XLSX = undefined;
+  }
+  if(typeof XLSX === 'undefined' || !_xlsxStyleLoaded){
+    toast('Cargando Excel...');
+    try{
+      await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js');
+      _xlsxStyleLoaded = true;
+    } catch(e){
+      // Fallback to unpkg
+      try{
+        await loadScript('https://unpkg.com/xlsx-js-style@1.2.0/dist/xlsx.bundle.js');
+        _xlsxStyleLoaded = true;
+      } catch(e2){
+        // Last fallback: original without styles
+        await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+        _xlsxStyleLoaded = true;
+      }
+    }
+  }
+}
+
 async function exportXlsx(){
   if(!Object.keys(grilla).length && !Object.keys(grillaBaremos).length){ toast('No hay datos','err'); return; }
-  if(typeof XLSX === 'undefined'){
-    toast('Cargando Excel...');
-    try{ await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'); }
-    catch(e){ toast('Error cargando Excel','err'); return; }
-  }
+  await ensureXlsxStyle();
   const blob = generateXlsxBlob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
