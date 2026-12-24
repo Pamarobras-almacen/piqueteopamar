@@ -1452,6 +1452,7 @@ function buildXlsxData(){
     var matHeader = ['MATRICULA','DESCRIPCIÓN'].concat(piquetes).concat(['TOTAL','FLECHADO']);
     meta.matHeaderRow = rows.length;
     rows.push(matHeader);
+    meta.matFirstDataRow = rows.length;
     mats.forEach(function(mat){
       var row = grilla[mat];
       var total = 0;
@@ -1459,15 +1460,7 @@ function buildXlsxData(){
       var flech = row.flechado ? 'SI' : '';
       rows.push([mat, row.desc].concat(vals).concat([total===0?'':total, flech]));
     });
-    var matTotR = ['','TOTALES'].concat(piquetes.map(function(p){
-      var t = mats.reduce(function(s,m){ return s + (grilla[m].piquetes[p]||0); }, 0);
-      return t===0?'':t;
-    }));
-    var matGrand = mats.reduce(function(s,m){ return s + Object.values(grilla[m].piquetes).reduce(function(a,b){return a+b;},0); },0);
-    matTotR.push(matGrand===0?'':matGrand);
-    matTotR.push('');
-    meta.matTotalsRow = rows.length;
-    rows.push(matTotR);
+    meta.matLastDataRow = rows.length - 1;
   }
 
   return { rows: rows, meta: meta };
@@ -1485,6 +1478,60 @@ function generateXlsxBlob(){
   ws['!cols'] = [{wch:14},{wch:48}];
   for(var i=2;i<maxCols;i++) ws['!cols'].push({wch:12});
 
+  // ── ESTILOS ──
+  var thinBorder = {top:{style:'thin',color:{rgb:'AAAAAA'}},bottom:{style:'thin',color:{rgb:'AAAAAA'}},left:{style:'thin',color:{rgb:'AAAAAA'}},right:{style:'thin',color:{rgb:'AAAAAA'}}};
+  // Pastel teal for baremos header
+  var barHdrStyle = {fill:{fgColor:{rgb:'B2DFDB'}},font:{bold:true,sz:11,color:{rgb:'004D40'}},border:thinBorder,alignment:{horizontal:'center'}};
+  // Pastel green for materials header
+  var matHdrStyle = {fill:{fgColor:{rgb:'C8E6C9'}},font:{bold:true,sz:11,color:{rgb:'1B5E20'}},border:thinBorder,alignment:{horizontal:'center'}};
+  // Baremo totals row
+  var barTotStyle = {fill:{fgColor:{rgb:'E0F2F1'}},font:{bold:true,sz:11},border:thinBorder};
+  // Baremo data rows - alternating
+  var barDataEven = {fill:{fgColor:{rgb:'F1F8F7'}},border:thinBorder};
+  var barDataOdd = {border:thinBorder};
+  // Material data rows - alternating
+  var matDataEven = {fill:{fgColor:{rgb:'F1F8E9'}},border:thinBorder};
+  var matDataOdd = {border:thinBorder};
+  // Info header style
+  var infoStyle = {font:{bold:true,sz:11}};
+
+  function applyStyle(r, c, style){
+    var ref = XLSX.utils.encode_cell({r:r,c:c});
+    if(!ws[ref]) ws[ref] = {t:'z',v:''};
+    ws[ref].s = style;
+  }
+
+  // Info rows (0-3) - bold labels
+  for(var ir=0;ir<4;ir++){
+    applyStyle(ir, 1, infoStyle);
+  }
+
+  // Baremos section styling
+  if(meta.barHeaderRow !== undefined){
+    for(var c=0;c<maxCols;c++) applyStyle(meta.barHeaderRow, c, barHdrStyle);
+    // Data rows
+    var barDataStart = meta.barHeaderRow + 1;
+    var barDataEnd = meta.barTotalsRow - 1;
+    for(var r=barDataStart;r<=barDataEnd;r++){
+      var isEven = (r - barDataStart) % 2 === 0;
+      for(var c2=0;c2<maxCols;c2++) applyStyle(r, c2, isEven ? barDataEven : barDataOdd);
+    }
+    // Totals row
+    for(var c3=0;c3<maxCols;c3++) applyStyle(meta.barTotalsRow, c3, barTotStyle);
+  }
+
+  // Materials section styling
+  if(meta.matHeaderRow !== undefined){
+    for(var c4=0;c4<maxCols;c4++) applyStyle(meta.matHeaderRow, c4, matHdrStyle);
+    // Data rows
+    if(meta.matFirstDataRow !== undefined && meta.matLastDataRow !== undefined){
+      for(var r2=meta.matFirstDataRow;r2<=meta.matLastDataRow;r2++){
+        var isEven2 = (r2 - meta.matFirstDataRow) % 2 === 0;
+        for(var c5=0;c5<maxCols;c5++) applyStyle(r2, c5, isEven2 ? matDataEven : matDataOdd);
+      }
+    }
+  }
+
   var wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Piqueteo');
   var wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
@@ -1500,7 +1547,7 @@ async function exportXlsx(){
   if(!Object.keys(grilla).length && !Object.keys(grillaBaremos).length){ toast('No hay datos','err'); return; }
   if(typeof XLSX === 'undefined'){
     toast('Cargando Excel...');
-    try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); }
+    try{ await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js'); }
     catch(e){ toast('Error cargando Excel','err'); return; }
   }
   const blob = generateXlsxBlob();
