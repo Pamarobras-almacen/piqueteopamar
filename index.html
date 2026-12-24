@@ -205,14 +205,14 @@ body.dark .h-btn{background:rgba(255,255,255,.1)}
 body.dark .h-btn:active{background:rgba(255,255,255,.2)}
 body.dark .dark-toggle{font-size:16px;padding:5px 8px}
 
-/* ── PRODUCCIÓN ── */
-.prod-row{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--panel);border-radius:8px;margin-bottom:4px;font-size:12px}
-.prod-row .pr-code{font-weight:700;color:var(--edenor);min-width:70px}
-.prod-row .pr-desc{flex:1;color:var(--gray);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.prod-row .pr-cant{font-weight:700;color:var(--steel);min-width:30px;text-align:right}
-.prod-row .pr-del{background:none;border:none;color:var(--danger);cursor:pointer;font-size:14px;padding:2px 4px}
-body.dark .prod-row{background:#15201a}
-.prod-total{text-align:right;font-size:13px;font-weight:700;color:var(--steel);padding:6px 10px;border-top:2px solid var(--edenor-lt)}
+/* ── INPUT MODE TABS ── */
+.input-mode-tabs{display:flex;gap:0;margin-bottom:8px;border-radius:10px;overflow:hidden;border:2px solid var(--edenor)}
+.imt-btn{flex:1;padding:10px 8px;border:none;font-size:13px;font-weight:700;cursor:pointer;background:var(--bg);color:var(--gray);transition:all .2s}
+.imt-btn.active{background:var(--edenor);color:#fff}
+body.dark .imt-btn{background:#15201a;color:var(--gray)}
+body.dark .imt-btn.active{background:var(--edenor);color:#fff}
+.grilla-baremos thead th{background:#b2dfdb !important;color:#004d40 !important}
+body.dark .grilla-baremos thead th{background:#1a3a33 !important;color:#80cbc4 !important}
 </style>
 </head>
 <body>
@@ -226,7 +226,6 @@ body.dark .prod-row{background:#15201a}
     <button class="h-btn dark-toggle" onclick="toggleDark()" id="darkBtn" title="Modo oscuro">🌙</button>
     <button class="h-btn" onclick="showScreen('config')" title="Configuración">⚙️</button>
     <button class="h-btn" onclick="showScreen('setup')">📋 Obras</button>
-    <button class="h-btn" onclick="showScreen('produccion')">🏗️</button>
   </div>
 </div>
 
@@ -317,8 +316,14 @@ body.dark .prod-row{background:#15201a}
     <div class="piq-bar" id="piqBar"></div>
   </div>
 
+  <!-- Input mode toggle -->
+  <div class="input-mode-tabs">
+    <button class="imt-btn active" id="imt-mat" onclick="switchInputMode('material')">📦 Material</button>
+    <button class="imt-btn" id="imt-bar" onclick="switchInputMode('baremo')">🏗️ Baremo</button>
+  </div>
+
   <!-- Material input -->
-  <div class="card">
+  <div class="card" id="input-material">
     <h4>📦 Cargar material → Piquete <span id="mat-piq-label" style="color:var(--edenor)"></span></h4>
     <div class="mat-grid">
       <div>
@@ -334,12 +339,29 @@ body.dark .prod-row{background:#15201a}
         <input type="number" id="p-cant" placeholder="Cant." inputmode="decimal" onkeydown="if(event.key==='Enter'){event.preventDefault();addMaterial()}">
       </div>
     </div>
-
-    <!-- Autocomplete dropdown for matricula -->
     <div class="ss-list" id="mat-suggestions" style="position:relative;margin-top:4px;border-top:1px solid var(--edenor);border-radius:8px"></div>
-
     <button class="btn-primary" onclick="addMaterial()" style="margin-top:10px">➕ Agregar al piquete</button>
+  </div>
 
+  <!-- Baremo input (hidden by default) -->
+  <div class="card" id="input-baremo" style="display:none">
+    <h4>🏗️ Cargar baremo → Piquete <span id="bar-piq-label" style="color:var(--edenor)"></span></h4>
+    <div class="mat-grid">
+      <div>
+        <label>Código</label>
+        <input id="b-code" placeholder="Ej: M110201" oninput="baremoAutoComplete()" onkeydown="if(event.key==='Enter'){event.preventDefault();baremoEnter()}">
+      </div>
+      <div>
+        <label>Descripción</label>
+        <input id="b-desc" readonly placeholder="—">
+      </div>
+      <div>
+        <label>Cantidad</label>
+        <input type="number" id="b-cant" placeholder="Cant." inputmode="decimal" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();addBaremoToGrilla()}">
+      </div>
+    </div>
+    <div class="ss-list" id="baremo-suggestions" style="position:relative;margin-top:4px;border-top:1px solid var(--edenor);border-radius:8px"></div>
+    <button class="btn-primary" onclick="addBaremoToGrilla()" style="margin-top:10px">➕ Agregar baremo al piquete</button>
   </div>
 
   <!-- Kits rápidos -->
@@ -386,10 +408,21 @@ body.dark .prod-row{background:#15201a}
     </div>
   </div>
 
-  <!-- Grilla -->
+  <!-- Baremos grilla -->
+  <div id="grillaBaremosSection" style="margin-top:12px;display:none">
+    <h4 style="font-size:14px;color:var(--accent);margin:0 0 8px 0">🏗️ Baremos cargados</h4>
+    <div class="grilla-wrap">
+      <table class="grilla grilla-baremos" id="grillaBaremosTable">
+        <thead id="grillaBaremosThead"></thead>
+        <tbody id="grillaBaremosTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Materiales grilla -->
   <div style="margin-top:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <h4 style="font-size:14px;color:var(--steel);margin:0">📊 Grilla de relevamiento</h4>
+      <h4 style="font-size:14px;color:var(--steel);margin:0">📊 Grilla de materiales</h4>
       <button onclick="nextPiq()" style="padding:8px 16px;border:2px solid var(--edenor);border-radius:10px;background:var(--edenor-lt);color:var(--steel);font-size:12px;font-weight:700;cursor:pointer">Siguiente ▶</button>
     </div>
     <div class="grilla-wrap">
@@ -409,77 +442,6 @@ body.dark .prod-row{background:#15201a}
   </div>
 </div>
 
-<!-- ═══════════════ SCREEN: PRODUCCIÓN ═══════════════ -->
-<div class="screen" id="screen-produccion">
-  <!-- Info bar -->
-  <div class="card" style="padding:8px 12px;font-size:11px;line-height:1.5;margin-bottom:10px">
-    <b style="color:var(--steel)">🏗️ Producción</b><br>
-    <span style="color:var(--gray)" id="prod-info-detail">Registrar baremos ejecutados por la cuadrilla</span>
-  </div>
-
-  <!-- Setup producción -->
-  <div class="card" id="prod-setup-card">
-    <h4 style="font-size:14px;color:var(--steel);margin-bottom:10px">📝 Datos de producción</h4>
-    <div class="pf">
-      <label>Fecha</label>
-      <input type="date" id="prod-fecha">
-    </div>
-    <div class="pf">
-      <label>Cuadrilla</label>
-      <input type="text" id="prod-cuadrilla" placeholder="Nombre de cuadrilla…">
-    </div>
-    <div class="pf">
-      <label>Obra</label>
-      <input type="text" id="prod-obra" placeholder="Nombre o número de obra…">
-    </div>
-    <button class="btn-primary" onclick="startProduccion()">▶️ Empezar producción</button>
-  </div>
-
-  <!-- Cargar baremo (oculto hasta iniciar) -->
-  <div id="prod-work-area" style="display:none">
-    <div class="card">
-      <h4>📋 Cargar baremo</h4>
-      <div class="mat-grid">
-        <div>
-          <label>Código</label>
-          <input id="prod-code" placeholder="Ej: M110201" oninput="baremoAutoComplete()" onkeydown="if(event.key==='Enter'){event.preventDefault();baremoEnter()}">
-        </div>
-        <div>
-          <label>Descripción</label>
-          <input id="prod-desc" readonly placeholder="—">
-        </div>
-        <div>
-          <label>Cantidad</label>
-          <input type="number" id="prod-cant" placeholder="Cant." inputmode="decimal" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();addBaremo()}">
-        </div>
-      </div>
-      <div class="ss-list" id="baremo-suggestions" style="position:relative;margin-top:4px;border-top:1px solid var(--edenor);border-radius:8px"></div>
-      <button class="btn-primary" onclick="addBaremo()" style="margin-top:10px">➕ Agregar baremo</button>
-    </div>
-
-    <!-- Lista de baremos cargados -->
-    <div class="card" style="margin-top:8px">
-      <h4 style="font-size:13px;color:var(--steel);margin-bottom:8px">📊 Baremos cargados</h4>
-      <div id="prod-list"></div>
-      <div id="prod-total-row" class="prod-total" style="display:none"></div>
-      <div id="prod-empty" style="text-align:center;color:var(--gray);font-size:12px;padding:12px">No hay baremos cargados</div>
-    </div>
-
-    <!-- Actions -->
-    <div class="actions">
-      <button class="btn-sm" style="background:var(--accent);color:#fff" onclick="saveProdLocal()">💾 Guardar</button>
-      <button class="btn-sm" style="background:var(--edenor);color:#fff" onclick="exportProdCsv()">📥 CSV</button>
-      <button class="btn-sm" style="background:#25D366;color:#fff" onclick="shareProdWhatsApp()">📲 WhatsApp</button>
-      <button class="btn-sm" style="background:var(--danger-lt);color:var(--danger)" onclick="clearProd()">🗑️</button>
-    </div>
-  </div>
-
-  <!-- Producciones guardadas -->
-  <div class="card" id="prod-saved-section" style="display:none;margin-top:10px">
-    <h4>📂 Producciones guardadas</h4>
-    <div id="prod-saved-list"></div>
-  </div>
-</div>
 
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
@@ -494,9 +456,8 @@ let MATERIALES = _MAT_RAW.map(m => ({matricula: String(m[0]), descripcion: m[1],
 const _BAREMOS_RAW = [["G120201","PROV.HIDROELEV.13M P/2 PERS,C/CHOF-OPER"],["G150001","TAREA ASIGNADA SIN EJECUCIÓN DE ACT."],["M110201","POSTE SIMPLE H°A° L.VERTICAL O COMPACTA"],["M110202","POSTE SIMPLE H°A° L.VERT.O COMP. C/SECC."],["M110301","POSTE SIMPLE MADERA L. VERTICAL O COMPAC"],["M110705","COLOC.CONTRAPOSTE HASTA 14M.E/PTE EXIST"],["M111101","RETIRO POSTE SIMPLE DE H° A° DE LAMT"],["M111104","RETIRO POSTE SIMPE DE MADERA DE LAMT"],["M111105","RET.PTE DOBLE O PTE.C/CONTRAPTE MADERA"],["M111201","FUNDACIÓN HORMIGÓN EN TERRENO NORMAL"],["M111301","REFUERZO DE BASES CON SUELO-CEMENTO."],["M111401","TENDIDO SIMPLE TERNA DE LAMT"],["M111501","RETIRO TERNA DE CONDUCTORES LAMT"],["M111503","RETIRO DE LAMT BIFÁSICA"],["M111601","INST. JABALINA PARA CONEXIÓN DE TILLAS"],["M111702","INST.CJTO SECC.C/RETENCIÓN DE LAMT EXIST"],["M120201","INSTALACIÓN POSTE SIMPLE MADERA <= 9 M"],["M120202","INSTALACIÓN POSTE SIMPLE MADERA DE 11M"],["M120301","INST.POSTE MADERA C/CONTRAPOSTE <= 9 M"],["M120302","INST.POSTE MADERA C/CONTRAPOSTE DE 11M"],["M120305","INST.POSTE SIMPLE H° HASTA 9 M C/FUND."],["M120307","INST.POSTE H°10 A 12M. INCLUYE FUNDACIÓN"],["M120401","TRANSF.PTE SPLE E/TERM.<=9 M C/CTRPTE"],["M120501","RETIRO POSTE O CONTRAPOSTE MADERA H/11M"],["M120502","RET.POSTE DOBLE O POSTE C/CTRPOSTE H/11M"],["M120503","RETIRO POSTE HORMIGON S/FUNDACIÓN H/9M"],["M120504","RETIRO POSTE HORMIGON C/FUNDACIÓN H/9M"],["M120505","RETIRO PTE DOBLE H°A° C/FUNDACIÓN H/9M"],["M120601","INST.RIENDA SPLE CON ANCLAJE ARTICULADO"],["M120602","INST.RIENDA SPLE CON ANCLAJE HELICOIDAL"],["M120603","INSTALACIÓN DE TENSOR EN VANO ABIERTO"],["M120604","RETIRO RIENDA O TENSOR EN VANO ABIERTO"],["M120701","INST.HERRAJES TERM.O SOSTÉN E/PTE EXIST."],["M120702","INST.DE HERRAJES DE AMARRE E/PTE EXIST."],["M120703","RETIRO DE CRUCETAS Y/O HERRAJES"],["M120801","TENDIDO LAPE O CONCÉNTRICO <= 4X16 MM2"],["M120802","TENDIDO LAPE <= 3 X 95/50 MM2"],["M120803","TENDIDO LAPE DE 3 X 150/70 MM2"],["M120901","RET.LABT.CONVENC.DESMONT.PEQUEÑOS DISP."],["M120902","RET.LABT.PREENSAMBL.DESMONT.PQÑOS DISP."],["M120903","DESMONTAJE COMPLETO DE LABT.CONVENC."],["M121001","INST.CAJA INTERCONEXIÓN MONO/TRIFASICA"],["M121002","RETIRO CAJA INTERCONEXIÓN MONO/TRIFASICA"],["M121101","INSTALACIÓN JABALINA DE P.A.T.EN L.A.B.T"],["M121201","COLOC. MANTA TERMOCONTRAIBLE EN LAPE"],["M121301","TRASPASO ACOMETIDA POR CBIO CONDUC. LABT"],["M210301","TENDIDO TERNA CABLE UNIPOLAR MT.H/33 KV"],["M220201","EXC/RELL.ZANJA 0,40X0,80 E/TERR.S/SOLADO"],["M220301","TENDIDO DE CAS.DE BT.O PRERREUNIDO DE MT"],["M310101","MONTAJE PLATAFORMA BIPOSTE DE Hº Aº"],["M310102","MONT.PLATAF.BIPOSTE Hº Aº E/POSTE EXIST."],["M310105","MONTAJE PLATAFORMA MONOPOSTE DE MADERA"],["M310106","MONT.PLATAF.MONOPOSTE MADERA CON REFUEZO"],["M310107","MONTAJE PLATAFORMA MONOPOSTE DE HºAº"],["M310108","MONT.PLATAF. MONOP. EN POSTE H°A° EXIST"],["M310803","INST.TRAFO<=63 KVA EN PLATAF.EXISTENTE"],["M310804","INST.TRAFO=>100 KVA EN PLATAF.EXISTENTE"],["M310805","REPOTENCIACIÓN PLATAF C/TRAFO <=63 KVA"],["M310806","REPOTENCIACIÓN PLATAF C/TRAFO =>100 KVA"],["M420103","CONEX.MONOF.C/C.CONC.DDE LINEA SIN CRUCE"],["M420104","CONEX.MONOF.C/C.CONC.DDE LINEA CON CRUCE"],["M420107","CONEXIÓN TRIFÁSICA DESDE LÍNEA SIN CRUCE"],["M420108","CONEXIÓN TRIFÁSICA DESDE LÍNEA CON CRUCE"],["M420201","RETIRO CONEX.CLIENT.MONOF.O TRIF.S/CRUCE"],["M420202","RETIRO CONEX.CLIENT.MONOF.O TRIF.C/CRUCE"],["M420302","INSTAL. PILAR (MADERA) CARENCIADO 1\tCAJA"],["M420303","RETIRO DE PILAR CARENCIADO."],["M420304","INST/CBIO CAJA P/MED.ADIC.EN PILAR/PARED"],["M420305","COL.CAÑO ADICIONAL EN PILAR EXIST/PARED"],["M420401","RETIRO Y REINST.ARTEFACTO ALUMB.PÚBLICO"],["M420402","PROVISIÓN/COLOCACIÓN FOTOCÉLULA PARA AP"],["M420403","PROV/COLOC.PORTAFUSIBLE (TABAQUERA) P/AP"],["N110103","CAMBIO AISLADORES EN 1 CADENA RETENCIÓN"],["N110201","TENSADO Y FLECHADO DE CONDUCTORES LAMT"],["N110202","EJECUCIÓN EMPALMES RECTOS D/CONDUCT.LAMT"],["N110203","EJEC.EMP.COND.DESHILACH.C/UNIÓN ABIERTA"],["N110401","CAMBIO POSTE SIMPLE SOSTÉN/TRANSPOSIC."],["N110402","CAMBIO POSTE SIMPLE TERMINAL O AMARRE"],["N110601","APLOMADO PTE SPLE MAD.CON O SIN REFUERZO"],["N110804","CAMBIO MÁS DE UN DESCARGADOR DE LAMT"],["N111102","RETIRO ELEMENTOS EXTRAÑOS S/TENS,P/TRAMO"],["N111103","COLOCACIÓN DE DISUASIVOS DE AVES"],["N120101","CAMBIO POSTE SIMPLE SOSTÉN MADERA H/9M"],["N120102","CAMBIO POSTE SIMPLE SOSTÉN MADERA 11M"],["N120104","CBIO PTE SPLE TERM/AMARRE MADERA H/9M"],["N120105","CBIO POSTE SIMPLE TERM/AMARRE MADERA 11M"],["N120108","CAMBIO DE POSTE BT FALLIDO"],["N120201","CBIO POSTE Y CONTRAPOSTE D/MADERA H/9M"],["N120202","CBIO POSTE Y CONTRAPOSTE DE MADERA 11M"],["N120203","CAMBIO POSTES DOBLES DE MADERA H/9M"],["N120204","CAMBIO POSTES DOBLES DE MADERA 11M"],["N120205","CAMBIO CONTRAPOSTE EN LÍNEA DE H/9M"],["N120207","SUNCHADO POSTE C/PROV/COLOC.PTE TUTOR"],["N120302","RETENSADO DE RIENDA EXISTENTE"],["N120401","CBIO HERRAJES SIMPLES/DOBLE SOSTÉN LAPE"],["N120403","CAMBIO DE CRUCETA SIMPLE SOSTÉN"],["N120501","CAMBIO DE CONDUCTORES LAPE"],["N120502","CAMBIO DE CONDUCTORES LÍNEA CONVENCIONAL"],["N120605","CBIO CONEX.MONOF.CONV.X CONCENT.S/CRUCE"],["N120606","CBIO CONEX.MONOF.CONV.X CONCENT C/CRUCE"],["N120607","CBIO CONEX.MONOFÁS.C/C CONCENT.S/CRUCE"],["N120608","CBIO CONEX.MONOFÁS.C/C CONCENT.C/CRUCE"],["N120701","TENSADO DE LABT CONVENCIONAL EXISTENTE"],["N120702","TENSADO DE LABT PREENSAMBLDA EXISTENTE"],["N120703","REPARACIÓN DE CONDUCTORES LABT CONVENC."],["N120704","REPARACIÓN DE CONDUCTOR NEUTRO DE LAPE"],["N120705","REP.CONDUC.CRUCE DE CALLE LAPE O CONVENC"],["N120802","DESCONEXIÓN,RECONEX.O RETIRO DE PUENTES"],["N120803","CAMBIO UNO Ó MÁS MORSETOS POR CONEXIÓN"],["N120804","COLOC.VAINA AUTOSOLD.EN CONECTOR EXIST."],["N121001","COLOC.JABALINA P.A.T.ADICIONAL EN POSTE"],["N121101","APLOMADO POSTE SIMPLE DE MADERA EXIST."],["N121102","APLOMADO POSTE DOBLE DE MADERA EXIST."],["N121104","APLOMADO DE COLUMNA H°A° EN LABT"],["N121203","RETIRO CONDUC.CORTADOS ENERGIZ.S/REPARAR"],["N121303","RELEV.BÁSICO DE ANOMALÍAS EN VÍA PÚBLICA"],["N121401","REPARACIÓN DE AVERÍA EN RED AÉREA BT"],["N121402","REPAR.DE AVERÍA EN CRUCE,ACOMET.O MEDIC."],["N121403","REPOSICIÓN TERMOMAGNÉTICA, ÚNICA TAREA."],["N121404","REPOSIC.DEL SERVICIO C/RAMAL PROVISORIO"],["N121405","REP.FALLIDA INSTAL. EDENOR Y CLTE NORMAL"],["N121406","REP.FALLIDA PROBLEMA INTERNO CLIENTE"],["N121412","RECL MIDE CON ASCENSO TAREAALTURA Y PISO"],["N121432","RECL MIDE SIN ASCENSO -TAREAS DESDE PISO"],["N121601","CBIO CAÑO PILAR (ASOCIADA). INCL CAÑO"],["N121602","CBIO CAÑO PILAR (NO ASOCIADA). INCL CAÑO"],["N121603","CBIO/REP PIPETA CAÑO PILAR (TAREA ASOC)"],["N121604","CAMBIO PIPETA PILAR (TAREA NO ASOCIADA)"],["N121701","CBIO MASIVO POSTE SPLE DE MADERA H/9M"],["N121702","CAMBIO MASIVO POSTE SIMPLE DE MADERA 11M"],["N121804","CBIO TAPA/S C/TERMOMAG. AÉREA, ASOCIADO"],["N221601","REPARACIÓN DE AVERÍA CONEX.CLIENTE"],["N221603","TENDIDO RAMAL TRIFÁSICO PROVISORIO"],["N221604","RETIRO DE RAMAL PROVISORIO"],["N221605","RECLAMO FALLIDO/REPOSICIÓN TERMOMAG."],["N310104","RETIRO TRAFO =>100 KVA.EN PLATAF BIPOSTE"],["N310601","CBIO CONEXIONADO COMPLETO MT EN PLATAF."],["N310606","CBIO CONEX MT ENTRE SECC Y TRAFO"],["N320501","CBIO SECC.BAJO CARGA E/AIRE MT C/S/FUSE"],["N320607","INST/CBIO/RETIRO AISLADOR SPRTE BARRA MT"],["N321303","LIMPIEZA DE TECHO EXTERIOR DEL CT"],["N321304","PROVIS/COLOC.MEMBRANA AL EN TECHO DEL CT"],["N321307","ERECCIÓN MAMPOSTERÍA DE 0,15M DE ESPESOR"],["N321309","ERECCIÓN MAMPOSTERÍA DE 0,30M DE ESPESOR"],["N410201","DESPUNTE DE RAMAS D<5CM DEB Y LAT LAMT"],["N410202","PODA DE RAMAS D>5CM DEB Y LAT LAMT"],["N410301","PODA PUNTUAL 1 A 3 ÁRBOLES"],["N520107","PINTADO DE LEYENDAS EN CÁMARA/PLATAF."],["N520202","COL CARTEL SEÑAL. DE CHAPA EN PLATAFORMA"],["O110102","CBIO MEDIDOR MONOFÁS.T1 AÉREA,ASOCIADO"],["O110301","CBIO TAPA/S C/TERMOMAG.AÉREA,NO ASOCIADO"],["O110302","CAMBIO TAPA/S C/TERMOMAG.AÉREA,ASOCIADO"],["O110303","CBIO TAPA C/TERMOMAG.SUBTERR,NO ASOCIADO"],["O111302","VERIFICACIÓN T1 AÉREA (TAREA AGRUPADA)"],["O111303","VERIFICACIÓN T1 SUBTERRÁNEA (AGRUPADO)"],["O111304","CAMBIO DE MEDIDOR MONOF.(AGRUPADO)"],["O111305","CAMBIO DE MEDIDOR TRIFÁSICO (AGRUPADO)"],["O111306","CAMBIO DE TAPA Y TERMOM.(AGRUPADA)"],["O111307","VERIFICAC OCULAR SIN ACCIÓN (AGRUPADA)"],["O111308","CONFECCIÓN DE ACTA FRAUDE (AGRUPADA)"],["O111309","RETIRO CONEXIÓN CLANDESTINA (AGRUPADA)"],["O111310","CONEXIÓN MONOF. C/CONCENTRICO SIN CRUCE"],["O111311","CONEXIÓN MONOF. C/CONCENTRICO CON CRUCE"],["O111312","CONEXIÓN TRIF. C/CONCENT/LAPE SIN CRUCE"],["O111313","CONEXIÓN TRIF. C/CONCENT/LAPE CON CRUCE"],["O111314","RETIRO ACOM MONOF/TRIF SIN CRUCE"],["O111315","RETIRO ACOM MONOF/TRIF CON CRUCE"],["O111316","INSTAL. MED TRIFASICO DIME AGRUPADO"],["O111317","INSTAL. MED MONOFASICO DIME AGRUPADO"],["O111318","RETIRO MEDIDOR MONO/TRIF. DIME AGRUPADO"],["O111319","VERIFIC FUNC Y ERROR MED MONO/TRIF"],["O111320","VERIFIC. OCULAR CON ACCIÓN CLIENTE T1"],["O111322","INSTAL ANTIHURTO E/CJ MED MONO O TRIF"],["O111801","INSTAL / RELOC CAJA \"AL VUELO\" Y UM-MIDE"],["O111802","CONEXIÓN \"AL VUELO\" DE UM ADICIONAL"],["O111803","VERIF. MIDE C/HIDRO INCL CAMBIO UM/UTD"],["O111810","INSTAL / RELOC CAJA \"S/ POSTE\" Y UM-MIDE"],["O111811","CONEXIÓN \"SOBRE POSTE\" UM ADICIONAL"],["O111812","VERIFICACIÓN MIDE EN ALTURA Y PISO"],["O111820","MULTIMED: MONTAJ CAJA + CONEXIÓN DE UM´S"],["O111824","MULTIMED: TENDIDO AGRUPADO D CONCÉNTRICO"],["O111830","MIDE PISO: CONEX UTD+CAJA IP+KIT CAÑO"],["O111831","GEST.CONTRATACIÓN MEDIDORES AUTO-ADMIN"],["O111832","VERIFICACIÓN MIDE SIN ASCENSO"],["O220201","SUSPENSION T1/T2 EN HABITACULO"],["O220204","SUSPENSION SUMIN MONO/TRIF EN ALTURA"],["O220401","RETIRO MEDIDOR MONO/TRIF T1/T2 X CORTE"],["O220402","RETIRO ACOMETIDA MONO/TRIF SIN CRUCE"],["O220403","RETIRO ACOMETIDA MONO/TRIF CON CRUCE"],["O220404","RET MED Y ACOM MONO/TRIF S/CRUCE X CORTE"],["O220405","RET MED Y ACOM MONO/TRIF C/CRUCE X CORTE"],["O220601","REHAB. EN HABITACULO MED MONO/TRIF T1/T2"],["O220602","REHAB.E/TOMA T1/2 MON/TRIF C/OBLEA HABIT"],["O220604","REINSTAL  MED MONOF/TRIF T1/T2 X CORTE"],["O220608","REHABILITACION EN ALTURA SUM MONO/TRIF"],["O220609","REINST ACOM MONO/TRIF SIN CRUCE X CORTE"],["O220611","REINST ACOM MONO/TRIF CON CRUCE X CORTE"],["O220613","REINST ACOM Y MED MON/TR SIN CRUCE X COR"],["O220615","REINST ACOM Y MED MON/TR CON CRUCE X COR"],["O220701","RETIRO CONEXIÓN CLANDESTINA"],["O220702","VERIF.OCULAR SUSP,CORTE O REHAB"],["O220703","ACCIÓN FALLIDA"],["O220705","REPOS.O CBIO TAPA Y TERMICA ASOC."],["O220706","CBIO/REP PIPETA CAÑO PILAR (ASOC DIME)"]];
 let BAREMOS = _BAREMOS_RAW.map(b => ({codigo: b[0], descripcion: b[1]}));
 
-// ── PRODUCCIÓN STATE ──
-let prodItems = []; // [{codigo, descripcion, cantidad}]
-let prodInfo = {};
+let grillaBaremos = {}; // { codigo: { desc, piquetes: { '1': cant } } }
+let inputMode = 'material'; // 'material' or 'baremo'
 
 let piquetes = ['1'];
 let currentPiq = '1';
@@ -540,7 +501,7 @@ document.addEventListener('click', e => {
     sl.classList.remove('open');
   }
   const bsl = document.getElementById('baremo-suggestions');
-  if(bsl && !bsl.contains(e.target) && e.target.id !== 'prod-code'){
+  if(bsl && !bsl.contains(e.target) && e.target.id !== 'b-code'){
     bsl.classList.remove('open');
   }
 });
@@ -552,7 +513,6 @@ function showScreen(name){
   if(el) el.classList.add('active');
   if(name === 'config'){ updateDataStatus(); renderCustomList(); }
   if(name === 'setup') renderSaved();
-  if(name === 'produccion') initProdScreen();
 }
 
 // ── MATERIALES FROM GOOGLE SHEET ──
@@ -713,11 +673,9 @@ function updateDataStatus(){
   if(!el) return;
   const n = MATERIALES.length;
   const saved = Object.keys(localStorage).filter(k => k.startsWith('piq_') && !['piq_sheet_url','piq_materiales_cache','piq_materiales_fecha'].includes(k)).length;
-  var prodSaved = Object.keys(localStorage).filter(k => k.startsWith('prod_')).length;
   el.innerHTML = '<div style="margin-bottom:6px">📦 <b>' + n.toLocaleString('es-AR') + '</b> materiales cargados</div>' +
-    '<div style="margin-bottom:6px">🏗️ <b>' + BAREMOS.length + '</b> baremos cargados</div>' +
-    '<div style="margin-bottom:6px">💾 <b>' + saved + '</b> relevamientos guardados</div>' +
-    '<div>📋 <b>' + prodSaved + '</b> producciones guardadas</div>';
+    '<div style="margin-bottom:6px">🏗️ <b>' + BAREMOS.length + '</b> baremos disponibles</div>' +
+    '<div>💾 <b>' + saved + '</b> relevamientos guardados</div>';
 }
 
 // ── MATERIAL LOOKUP ──
@@ -803,6 +761,7 @@ function startPiqueteo(){
   };
 
   grilla = {};
+  grillaBaremos = {};
   piquetes = ['1'];
   currentPiq = '1';
   editingPiq = null;
@@ -844,6 +803,8 @@ function renderPiquetes(){
     return `<div class="piq-chip ${p===currentPiq?'active':''}" onclick="selectPiq('${esc(p)}')" ondblclick="piqStartEdit('${esc(p)}')">${esc(p)}</div>`;
   }).join('') + `<button class="piq-add" onclick="piqAdd()">+ Piq</button>`;
   document.getElementById('mat-piq-label').textContent = currentPiq;
+  var bpl = document.getElementById('bar-piq-label');
+  if(bpl) bpl.textContent = currentPiq;
 }
 
 function selectPiq(p){ currentPiq=p; editingPiq=null; renderPiquetes(); }
@@ -897,9 +858,15 @@ function piqSaveEdit(){
       delete row.piquetes[old];
     }
   });
+  Object.values(grillaBaremos).forEach(row => {
+    if(row.piquetes[old] !== undefined){
+      row.piquetes[newName] = row.piquetes[old];
+      delete row.piquetes[old];
+    }
+  });
   if(currentPiq === old) currentPiq = newName;
   editingPiq = null;
-  renderPiquetes(); renderGrilla();
+  renderPiquetes(); renderGrillaBaremos(); renderGrilla();
 }
 
 function piqDelete(p){
@@ -910,9 +877,13 @@ function piqDelete(p){
   Object.keys(grilla).forEach(mat => {
     if(!Object.values(grilla[mat].piquetes).some(v => v > 0)) delete grilla[mat];
   });
+  Object.values(grillaBaremos).forEach(row => delete row.piquetes[p]);
+  Object.keys(grillaBaremos).forEach(code => {
+    if(!Object.values(grillaBaremos[code].piquetes).some(v => v > 0)) delete grillaBaremos[code];
+  });
   if(currentPiq === p) currentPiq = piquetes[0];
   editingPiq = null;
-  renderPiquetes(); renderGrilla();
+  renderPiquetes(); renderGrillaBaremos(); renderGrilla();
 }
 
 // ── ADD MATERIAL ──
@@ -1296,16 +1267,16 @@ let autoSaveTimer = null;
 function autoSave(){
   clearTimeout(autoSaveTimer);
   autoSaveTimer = setTimeout(() => {
-    if(Object.keys(grilla).length > 0){
-      const data = { obraInfo, piquetes, grilla, fecha: new Date().toISOString() };
+    if(Object.keys(grilla).length > 0 || Object.keys(grillaBaremos).length > 0){
+      const data = { obraInfo, piquetes, grilla, grillaBaremos, fecha: new Date().toISOString() };
       localStorage.setItem(saveKey(), JSON.stringify(data));
     }
   }, 3000);
 }
 
 function saveLocal(){
-  if(!Object.keys(grilla).length){ toast('No hay datos','err'); return; }
-  const data = { obraInfo, piquetes, grilla, fecha: new Date().toISOString() };
+  if(!Object.keys(grilla).length && !Object.keys(grillaBaremos).length){ toast('No hay datos','err'); return; }
+  const data = { obraInfo, piquetes, grilla, grillaBaremos, fecha: new Date().toISOString() };
   localStorage.setItem(saveKey(), JSON.stringify(data));
   toast('💾 Guardado ✓');
 }
@@ -1358,6 +1329,7 @@ function resumeSaved(key){
     obraInfo = d.obraInfo;
     piquetes = d.piquetes || ['1'];
     grilla = d.grilla || {};
+    grillaBaremos = d.grillaBaremos || {};
     currentPiq = piquetes[piquetes.length-1];
     editingPiq = null;
 
@@ -1371,6 +1343,7 @@ function resumeSaved(key){
     ].filter(Boolean).join(' · ');
     document.getElementById('headerSub').textContent = obraInfo.obra||'';
     renderPiquetes();
+    renderGrillaBaremos();
     renderGrilla();
     renderKits();
     toast('Relevamiento cargado ✓');
@@ -1435,55 +1408,86 @@ function loadLastCuadrilla(){
 
 // ── EXPORT XLSX (Edenor format) ──
 function buildXlsxData(){
-  const mats = Object.keys(grilla);
-  mats.sort((a,b) => String(a).localeCompare(String(b),'es',{numeric:true}));
-  const rows = [];
-  // Header info
+  var rows = [];
+  var meta = {}; // track section row ranges for styling
   var fechaExport = getFechaFromObraInfo(obraInfo);
   rows.push(['','FECHA:', fechaExport||'']);
   rows.push(['','OBRA:', obraInfo.obra||'']);
   rows.push(['','CUADRILLA:', obraInfo.cuadrilla||'']);
   rows.push(['','DIRECCIÓN:', obraInfo.direccion||'']);
   rows.push([]);
-  // Column headers
-  const header = ['MATRICULA','DESCRIPCION'].concat(piquetes.map(p => p)).concat(['TOTAL','FLECHADO']);
-  rows.push(header);
-  // Data rows
-  mats.forEach(mat => {
-    const row = grilla[mat];
-    let total = 0;
-    const vals = piquetes.map(p => { const v = row.piquetes[p]||0; total+=v; return v===0?'':v; });
-    const flech = row.flechado ? 'SI' : '';
-    rows.push([mat, row.desc].concat(vals).concat([total===0?'':total, flech]));
-  });
-  // Totals row
-  const totR = ['','TOTALES'].concat(piquetes.map(p => {
-    var t = mats.reduce((s,m) => s + (grilla[m].piquetes[p]||0), 0);
-    return t===0?'':t;
-  }));
-  var grandTotal = mats.reduce((s,m) => s + Object.values(grilla[m].piquetes).reduce((a,b)=>a+b,0), 0);
-  totR.push(grandTotal===0?'':grandTotal);
-  totR.push('');
-  rows.push(totR);
-  return rows;
+
+  var barCodes = Object.keys(grillaBaremos);
+  barCodes.sort();
+  var hasBars = barCodes.length > 0;
+  var mats = Object.keys(grilla);
+  mats.sort(function(a,b){ return String(a).localeCompare(String(b),'es',{numeric:true}); });
+  var hasMats = mats.length > 0;
+
+  // ── BAREMOS SECTION ──
+  if(hasBars){
+    var barHeader = ['ITEM','DESCRIPCIÓN'].concat(piquetes).concat(['TOTAL']);
+    meta.barHeaderRow = rows.length;
+    rows.push(barHeader);
+    barCodes.forEach(function(code){
+      var row = grillaBaremos[code];
+      var total = 0;
+      var vals = piquetes.map(function(p){ var v = row.piquetes[p]||0; total+=v; return v===0?'':v; });
+      rows.push([code, row.desc].concat(vals).concat([total===0?'':total]));
+    });
+    // Baremo totals
+    var barTotR = ['','TOTALES'].concat(piquetes.map(function(p){
+      var t = barCodes.reduce(function(s,c){ return s + (grillaBaremos[c].piquetes[p]||0); }, 0);
+      return t===0?'':t;
+    }));
+    var barGrand = barCodes.reduce(function(s,c){ return s + Object.values(grillaBaremos[c].piquetes).reduce(function(a,b){return a+b;},0); },0);
+    barTotR.push(barGrand===0?'':barGrand);
+    meta.barTotalsRow = rows.length;
+    rows.push(barTotR);
+    rows.push([]); // separator
+  }
+
+  // ── MATERIALES SECTION ──
+  if(hasMats){
+    var matHeader = ['MATRICULA','DESCRIPCIÓN'].concat(piquetes).concat(['TOTAL','FLECHADO']);
+    meta.matHeaderRow = rows.length;
+    rows.push(matHeader);
+    mats.forEach(function(mat){
+      var row = grilla[mat];
+      var total = 0;
+      var vals = piquetes.map(function(p){ var v = row.piquetes[p]||0; total+=v; return v===0?'':v; });
+      var flech = row.flechado ? 'SI' : '';
+      rows.push([mat, row.desc].concat(vals).concat([total===0?'':total, flech]));
+    });
+    var matTotR = ['','TOTALES'].concat(piquetes.map(function(p){
+      var t = mats.reduce(function(s,m){ return s + (grilla[m].piquetes[p]||0); }, 0);
+      return t===0?'':t;
+    }));
+    var matGrand = mats.reduce(function(s,m){ return s + Object.values(grilla[m].piquetes).reduce(function(a,b){return a+b;},0); },0);
+    matTotR.push(matGrand===0?'':matGrand);
+    matTotR.push('');
+    meta.matTotalsRow = rows.length;
+    rows.push(matTotR);
+  }
+
+  return { rows: rows, meta: meta };
 }
 
 function generateXlsxBlob(){
-  const rows = buildXlsxData();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
+  var result = buildXlsxData();
+  var rows = result.rows;
+  var meta = result.meta;
+  var ws = XLSX.utils.aoa_to_sheet(rows);
+
   // Column widths
-  const colCount = rows[5] ? rows[5].length : 5;
-  ws['!cols'] = [{wch:12},{wch:45}];
-  for(let i=2;i<colCount;i++) ws['!cols'].push({wch:12});
-  // Bold header row (row index 5 = after 4 info rows + 1 empty)
-  const headerRow = 5;
-  for(let c=0;c<colCount;c++){
-    const cell = XLSX.utils.encode_cell({r:headerRow,c});
-    if(ws[cell]){ if(!ws[cell].s) ws[cell].s = {}; ws[cell].s.font = {bold:true}; }
-  }
-  const wb = XLSX.utils.book_new();
+  var maxCols = 0;
+  rows.forEach(function(r){ if(r.length > maxCols) maxCols = r.length; });
+  ws['!cols'] = [{wch:14},{wch:48}];
+  for(var i=2;i<maxCols;i++) ws['!cols'].push({wch:12});
+
+  var wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Piqueteo');
-  const wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+  var wbout = XLSX.write(wb, {bookType:'xlsx', type:'array'});
   return new Blob([wbout], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 
@@ -1493,8 +1497,7 @@ function getXlsxFileName(){
 
 // ── EXPORT XLSX ──
 async function exportXlsx(){
-  const mats = Object.keys(grilla);
-  if(!mats.length){ toast('No hay datos','err'); return; }
+  if(!Object.keys(grilla).length && !Object.keys(grillaBaremos).length){ toast('No hay datos','err'); return; }
   if(typeof XLSX === 'undefined'){
     toast('Cargando Excel...');
     try{ await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); }
@@ -1512,9 +1515,8 @@ async function exportXlsx(){
 
 // ── SHARE WHATSAPP (CSV) ──
 async function shareWhatsApp(){
-  var mats = Object.keys(grilla);
-  if(!mats.length){ toast('No hay datos','err'); return; }
-  var data = buildXlsxData();
+  if(!Object.keys(grilla).length && !Object.keys(grillaBaremos).length){ toast('No hay datos','err'); return; }
+  var data = buildXlsxData().rows;
   var csv = data.map(function(row){
     return row.map(function(c){
       var s = (c===null||c===undefined)?'':String(c);
@@ -1545,9 +1547,11 @@ async function shareWhatsApp(){
 function clearAll(){
   if(!confirm('¿Limpiar todos los datos del relevamiento actual?')) return;
   grilla = {};
+  grillaBaremos = {};
   piquetes = ['1'];
   currentPiq = '1';
   renderPiquetes();
+  renderGrillaBaremos();
   renderGrilla();
   toast('Datos limpiados');
 }
@@ -1572,10 +1576,10 @@ function baremoLookup(code){
 }
 
 function baremoAutoComplete(){
-  const inp = document.getElementById('prod-code');
-  const v = inp.value.trim().toUpperCase();
-  const descInp = document.getElementById('prod-desc');
-  const sugList = document.getElementById('baremo-suggestions');
+  var inp = document.getElementById('b-code');
+  var v = inp.value.trim().toUpperCase();
+  var descInp = document.getElementById('b-desc');
+  var sugList = document.getElementById('baremo-suggestions');
 
   if(!v || v.length < 1){
     descInp.value = '';
@@ -1583,7 +1587,7 @@ function baremoAutoComplete(){
     return;
   }
 
-  const exact = baremoLookup(v);
+  var exact = baremoLookup(v);
   if(exact){
     descInp.value = exact.descripcion;
     descInp.style.color = 'var(--ink)';
@@ -1594,16 +1598,16 @@ function baremoAutoComplete(){
   descInp.value = '';
   descInp.style.color = 'var(--danger)';
 
-  const matches = BAREMOS.filter(b =>
-    b.codigo.toUpperCase().startsWith(v) ||
-    b.descripcion.toUpperCase().includes(v)
-  ).slice(0, 8);
+  var matches = BAREMOS.filter(function(b){
+    return b.codigo.toUpperCase().startsWith(v) ||
+      b.descripcion.toUpperCase().includes(v);
+  }).slice(0, 8);
 
   if(matches.length){
-    sugList.innerHTML = matches.map(b =>
-      '<div class="ss-item" onclick="pickBaremo(\'' + esc(b.codigo) + '\')">' +
-      '<b>' + esc(b.codigo) + '</b> <span style="color:var(--gray);font-size:11px">' + esc(b.descripcion) + '</span></div>'
-    ).join('');
+    sugList.innerHTML = matches.map(function(b){
+      return '<div class="ss-item" onclick="pickBaremo(\'' + esc(b.codigo) + '\')">' +
+      '<b>' + esc(b.codigo) + '</b> <span style="color:var(--gray);font-size:11px">' + esc(b.descripcion) + '</span></div>';
+    }).join('');
     sugList.classList.add('open');
   } else {
     sugList.classList.remove('open');
@@ -1611,238 +1615,123 @@ function baremoAutoComplete(){
 }
 
 function pickBaremo(code){
-  const b = baremoLookup(code);
+  var b = baremoLookup(code);
   if(!b) return;
-  document.getElementById('prod-code').value = b.codigo;
-  document.getElementById('prod-desc').value = b.descripcion;
-  document.getElementById('prod-desc').style.color = 'var(--ink)';
+  document.getElementById('b-code').value = b.codigo;
+  document.getElementById('b-desc').value = b.descripcion;
+  document.getElementById('b-desc').style.color = 'var(--ink)';
   document.getElementById('baremo-suggestions').classList.remove('open');
-  document.getElementById('prod-cant').focus();
+  document.getElementById('b-cant').focus();
 }
 
 function baremoEnter(){
-  const v = document.getElementById('prod-code').value.trim();
-  const b = baremoLookup(v);
+  var v = document.getElementById('b-code').value.trim();
+  var b = baremoLookup(v);
   if(b){
-    document.getElementById('prod-desc').value = b.descripcion;
-    document.getElementById('prod-desc').style.color = 'var(--ink)';
+    document.getElementById('b-desc').value = b.descripcion;
+    document.getElementById('b-desc').style.color = 'var(--ink)';
     document.getElementById('baremo-suggestions').classList.remove('open');
-    document.getElementById('prod-cant').focus();
+    document.getElementById('b-cant').focus();
   }
 }
 
-function addBaremo(){
-  const code = document.getElementById('prod-code').value.trim().toUpperCase();
-  const cant = parseFloat(document.getElementById('prod-cant').value) || 0;
+function switchInputMode(mode){
+  inputMode = mode;
+  document.getElementById('imt-mat').classList.toggle('active', mode==='material');
+  document.getElementById('imt-bar').classList.toggle('active', mode==='baremo');
+  document.getElementById('input-material').style.display = mode==='material' ? '' : 'none';
+  document.getElementById('input-baremo').style.display = mode==='baremo' ? '' : 'none';
+}
+
+function addBaremoToGrilla(){
+  var code = document.getElementById('b-code').value.trim().toUpperCase();
+  var cant = parseFloat(document.getElementById('b-cant').value) || 0;
   if(!code){ toast('Ingresá un código de baremo','err'); return; }
-  const b = baremoLookup(code);
+  var b = baremoLookup(code);
   if(!b){ toast('Código no encontrado','err'); return; }
   if(cant <= 0){ toast('Ingresá una cantidad','err'); return; }
 
-  // Check if already exists, sum up
-  const existing = prodItems.find(i => i.codigo === b.codigo);
-  if(existing){
-    existing.cantidad += cant;
+  if(!grillaBaremos[b.codigo]){
+    grillaBaremos[b.codigo] = { desc: b.descripcion, piquetes: {} };
+  }
+  var prev = grillaBaremos[b.codigo].piquetes[currentPiq] || 0;
+  grillaBaremos[b.codigo].piquetes[currentPiq] = prev + cant;
+
+  document.getElementById('b-code').value = '';
+  document.getElementById('b-desc').value = '';
+  document.getElementById('b-cant').value = '1';
+  document.getElementById('b-code').focus();
+  renderGrillaBaremos();
+  autoSave();
+  toast('✅ ' + b.codigo + ' → Piq ' + currentPiq);
+}
+
+function renderGrillaBaremos(){
+  var sec = document.getElementById('grillaBaremosSection');
+  var thead = document.getElementById('grillaBaremosThead');
+  var tbody = document.getElementById('grillaBaremosTbody');
+  var codes = Object.keys(grillaBaremos);
+  if(!codes.length){ sec.style.display = 'none'; return; }
+  sec.style.display = '';
+
+  var cols = piquetes.slice();
+  thead.innerHTML = '<tr><th>ITEM</th><th>DESCRIPCIÓN</th>' +
+    cols.map(function(p){ return '<th>' + esc(p) + '</th>'; }).join('') +
+    '<th>TOTAL</th><th></th></tr>';
+
+  tbody.innerHTML = codes.map(function(code){
+    var row = grillaBaremos[code];
+    var total = 0;
+    var cells = cols.map(function(p){
+      var v = row.piquetes[p] || 0;
+      total += v;
+      return '<td class="editable" onclick="editBaremoCell(this)" data-code="'+esc(code)+'" data-piq="'+esc(p)+'">' + (v||'') + '</td>';
+    }).join('');
+    return '<tr><td style="font-weight:600;font-size:11px">' + esc(code) + '</td>' +
+      '<td style="font-size:11px">' + esc(row.desc) + '</td>' +
+      cells +
+      '<td style="font-weight:700">' + (total||'') + '</td>' +
+      '<td><button class="g-del" onclick="deleteBaremo(\''+esc(code)+'\')">✕</button></td></tr>';
+  }).join('');
+}
+
+function deleteBaremo(code){
+  if(!confirm('¿Eliminar baremo ' + code + '?')) return;
+  delete grillaBaremos[code];
+  renderGrillaBaremos();
+  autoSave();
+}
+
+function editBaremoCell(td){
+  if(td.querySelector('input')) return;
+  var code = td.getAttribute('data-code');
+  var piq = td.getAttribute('data-piq');
+  var val = grillaBaremos[code] && grillaBaremos[code].piquetes[piq] || 0;
+  var inp = document.createElement('input');
+  inp.type = 'number';
+  inp.value = val || '';
+  inp.className = 'g-edit-inp';
+  inp.onblur = function(){ commitBaremoCell(inp, code, piq); };
+  inp.onkeydown = function(e){ if(e.key==='Enter') inp.blur(); };
+  td.textContent = '';
+  td.appendChild(inp);
+  inp.focus();
+  inp.select();
+}
+
+function commitBaremoCell(inp, code, piq){
+  var v = parseFloat(inp.value) || 0;
+  if(!grillaBaremos[code]) return;
+  if(v > 0){
+    grillaBaremos[code].piquetes[piq] = v;
   } else {
-    prodItems.push({codigo: b.codigo, descripcion: b.descripcion, cantidad: cant});
+    delete grillaBaremos[code].piquetes[piq];
   }
-
-  document.getElementById('prod-code').value = '';
-  document.getElementById('prod-desc').value = '';
-  document.getElementById('prod-cant').value = '1';
-  document.getElementById('prod-code').focus();
-  renderProdList();
-  toast('✅ ' + b.codigo + ' agregado');
-}
-
-function removeProdItem(idx){
-  prodItems.splice(idx, 1);
-  renderProdList();
-}
-
-function renderProdList(){
-  const listEl = document.getElementById('prod-list');
-  const emptyEl = document.getElementById('prod-empty');
-  const totalEl = document.getElementById('prod-total-row');
-
-  if(!prodItems.length){
-    listEl.innerHTML = '';
-    emptyEl.style.display = 'block';
-    totalEl.style.display = 'none';
-    return;
+  if(!Object.values(grillaBaremos[code].piquetes).some(function(x){ return x > 0; })){
+    delete grillaBaremos[code];
   }
-
-  emptyEl.style.display = 'none';
-  listEl.innerHTML = prodItems.map(function(item, idx){
-    return '<div class="prod-row">' +
-      '<span class="pr-code">' + esc(item.codigo) + '</span>' +
-      '<span class="pr-desc">' + esc(item.descripcion) + '</span>' +
-      '<span class="pr-cant">' + item.cantidad + '</span>' +
-      '<button class="pr-del" onclick="removeProdItem(' + idx + ')">✕</button>' +
-    '</div>';
-  }).join('');
-
-  const total = prodItems.reduce(function(s, i){ return s + i.cantidad; }, 0);
-  totalEl.style.display = 'block';
-  totalEl.textContent = 'Total: ' + total + ' baremo' + (total !== 1 ? 's' : '');
-}
-
-function startProduccion(){
-  const fecha = document.getElementById('prod-fecha').value;
-  const cuadrilla = document.getElementById('prod-cuadrilla').value.trim();
-  const obra = document.getElementById('prod-obra').value.trim();
-  if(!fecha){ toast('Ingresá la fecha','err'); return; }
-  if(!cuadrilla){ toast('Ingresá la cuadrilla','err'); return; }
-
-  prodInfo = { fecha: fecha, cuadrilla: cuadrilla, obra: obra };
-  prodItems = [];
-
-  document.getElementById('prod-setup-card').style.display = 'none';
-  document.getElementById('prod-work-area').style.display = 'block';
-  document.getElementById('prod-info-detail').innerHTML =
-    '📅 ' + esc(formatFecha(fecha)) +
-    (cuadrilla ? ' · Cuadrilla: ' + esc(cuadrilla) : '') +
-    (obra ? ' · Obra: ' + esc(obra) : '');
-
-  renderProdList();
-  toast('Producción iniciada ✓');
-}
-
-function buildProdCsvData(){
-  const rows = [];
-  rows.push(['','FECHA:', prodInfo.fecha ? formatFecha(prodInfo.fecha) : '']);
-  rows.push(['','CUADRILLA:', prodInfo.cuadrilla || '']);
-  rows.push(['','OBRA:', prodInfo.obra || '']);
-  rows.push([]);
-  rows.push(['CÓDIGO','DESCRIPCIÓN','CANTIDAD']);
-  prodItems.forEach(function(item){
-    rows.push([item.codigo, item.descripcion, item.cantidad]);
-  });
-  var grandTotal = prodItems.reduce(function(s,i){ return s + i.cantidad; }, 0);
-  rows.push(['','TOTAL', grandTotal]);
-  return rows;
-}
-
-function prodCsvString(){
-  var data = buildProdCsvData();
-  return data.map(function(row){
-    return row.map(function(c){
-      var s = (c===null||c===undefined)?'':String(c);
-      return s.indexOf(';')>=0||s.indexOf('"')>=0||s.indexOf('\n')>=0 ? '"'+s.replace(/"/g,'""')+'"' : s;
-    }).join(';');
-  }).join('\n');
-}
-
-function getProdFileName(){
-  return 'produccion_' + (prodInfo.cuadrilla||'cuadrilla').replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ]/g,'_').slice(0,20) + '_' + today() + '.csv';
-}
-
-function exportProdCsv(){
-  if(!prodItems.length){ toast('No hay baremos cargados','err'); return; }
-  var csv = prodCsvString();
-  var blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
-  var name = getProdFileName();
-  var url = URL.createObjectURL(blob);
-  var a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  toast('📥 CSV descargado');
-}
-
-function shareProdWhatsApp(){
-  if(!prodItems.length){ toast('No hay baremos cargados','err'); return; }
-  var csv = prodCsvString();
-  var blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
-  var name = getProdFileName();
-  var csvFile;
-  try{ csvFile = new File([blob], name, {type:'text/csv'}); }catch(e){ csvFile = null; }
-  if(csvFile && navigator.share){
-    navigator.share({ files: [csvFile] }).catch(function(){});
-    return;
-  }
-  var url = URL.createObjectURL(blob);
-  var a = document.createElement('a');
-  a.href = url; a.download = name;
-  document.body.appendChild(a); a.click();
-  document.body.removeChild(a);
-  setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
-  toast('CSV descargado');
-}
-
-function saveProdLocal(){
-  if(!prodItems.length){ toast('No hay baremos para guardar','err'); return; }
-  var key = 'prod_' + (prodInfo.obra||'prod') + '_' + today() + '_' + Date.now();
-  var data = { prodInfo: prodInfo, prodItems: prodItems, fecha: today() };
-  localStorage.setItem(key, JSON.stringify(data));
-  toast('💾 Producción guardada');
-  renderProdSaved();
-}
-
-function clearProd(){
-  if(!confirm('¿Limpiar la producción actual?')) return;
-  prodItems = [];
-  prodInfo = {};
-  document.getElementById('prod-setup-card').style.display = 'block';
-  document.getElementById('prod-work-area').style.display = 'none';
-  document.getElementById('prod-info-detail').textContent = 'Registrar baremos ejecutados por la cuadrilla';
-  renderProdList();
-  toast('Producción limpiada');
-}
-
-function renderProdSaved(){
-  var section = document.getElementById('prod-saved-section');
-  var listEl = document.getElementById('prod-saved-list');
-  var keys = Object.keys(localStorage).filter(function(k){ return k.startsWith('prod_'); });
-  if(!keys.length){ section.style.display = 'none'; return; }
-  section.style.display = 'block';
-  keys.sort().reverse();
-  listEl.innerHTML = keys.map(function(k){
-    try {
-      var d = JSON.parse(localStorage.getItem(k));
-      var title = (d.prodInfo.cuadrilla||'') + (d.prodInfo.obra ? ' · ' + d.prodInfo.obra : '');
-      var meta = (d.prodInfo.fecha ? formatFecha(d.prodInfo.fecha) : '') + ' · ' + d.prodItems.length + ' baremos';
-      return '<div class="saved-item" onclick="loadProdSaved(\'' + k + '\')">' +
-        '<div class="si-info"><div class="si-title">' + esc(title) + '</div><div class="si-meta">' + esc(meta) + '</div></div>' +
-        '<div class="si-actions"><button class="si-del" onclick="event.stopPropagation();deleteProdSaved(\'' + k + '\')">🗑️</button><span class="si-go">›</span></div>' +
-      '</div>';
-    } catch(e){ return ''; }
-  }).join('');
-}
-
-function loadProdSaved(key){
-  try {
-    var d = JSON.parse(localStorage.getItem(key));
-    prodInfo = d.prodInfo;
-    prodItems = d.prodItems;
-    document.getElementById('prod-setup-card').style.display = 'none';
-    document.getElementById('prod-work-area').style.display = 'block';
-    document.getElementById('prod-info-detail').innerHTML =
-      '📅 ' + esc(formatFecha(prodInfo.fecha)) +
-      (prodInfo.cuadrilla ? ' · Cuadrilla: ' + esc(prodInfo.cuadrilla) : '') +
-      (prodInfo.obra ? ' · Obra: ' + esc(prodInfo.obra) : '');
-    renderProdList();
-    toast('Producción cargada ✓');
-  } catch(e){ toast('Error: '+e.message,'err'); }
-}
-
-function deleteProdSaved(key){
-  if(!confirm('¿Eliminar esta producción?')) return;
-  localStorage.removeItem(key);
-  renderProdSaved();
-  toast('Eliminado');
-}
-
-function initProdScreen(){
-  document.getElementById('prod-fecha').value = today();
-  // Auto-fill cuadrilla from last piqueteo
-  var cuadInp = document.getElementById('prod-cuadrilla');
-  if(!cuadInp.value){
-    var piqCuad = document.getElementById('p-cuadrilla');
-    if(piqCuad && piqCuad.value) cuadInp.value = piqCuad.value;
-  }
-  renderProdSaved();
+  renderGrillaBaremos();
+  autoSave();
 }
 
 // ── UTILS ──
