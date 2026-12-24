@@ -1435,15 +1435,7 @@ function buildXlsxData(){
       var vals = piquetes.map(function(p){ var v = row.piquetes[p]||0; total+=v; return v===0?'':v; });
       rows.push([code, row.desc].concat(vals).concat([total===0?'':total]));
     });
-    // Baremo totals
-    var barTotR = ['','TOTALES'].concat(piquetes.map(function(p){
-      var t = barCodes.reduce(function(s,c){ return s + (grillaBaremos[c].piquetes[p]||0); }, 0);
-      return t===0?'':t;
-    }));
-    var barGrand = barCodes.reduce(function(s,c){ return s + Object.values(grillaBaremos[c].piquetes).reduce(function(a,b){return a+b;},0); },0);
-    barTotR.push(barGrand===0?'':barGrand);
-    meta.barTotalsRow = rows.length;
-    rows.push(barTotR);
+    meta.barLastDataRow = rows.length - 1;
     rows.push([]); // separator
   }
 
@@ -1511,13 +1503,11 @@ function generateXlsxBlob(){
     for(var c=0;c<maxCols;c++) applyStyle(meta.barHeaderRow, c, barHdrStyle);
     // Data rows
     var barDataStart = meta.barHeaderRow + 1;
-    var barDataEnd = meta.barTotalsRow - 1;
+    var barDataEnd = meta.barLastDataRow;
     for(var r=barDataStart;r<=barDataEnd;r++){
       var isEven = (r - barDataStart) % 2 === 0;
       for(var c2=0;c2<maxCols;c2++) applyStyle(r, c2, isEven ? barDataEven : barDataOdd);
     }
-    // Totals row
-    for(var c3=0;c3<maxCols;c3++) applyStyle(meta.barTotalsRow, c3, barTotStyle);
   }
 
   // Materials section styling
@@ -1587,42 +1577,31 @@ async function exportXlsx(){
 // ── SHARE WHATSAPP (CSV) ──
 async function shareWhatsApp(){
   if(!Object.keys(grilla).length && !Object.keys(grillaBaremos).length){ toast('No hay datos','err'); return; }
-  await ensureXlsxStyle();
-  var blob = generateXlsxBlob();
-  var xlsxName = getXlsxFileName();
-  var xlsxFile;
-  try{ xlsxFile = new File([blob], xlsxName, {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}); }catch(e){ xlsxFile = null; }
+  var data = buildXlsxData().rows;
+  var csv = data.map(function(row){
+    return row.map(function(c){
+      var s = (c===null||c===undefined)?'':String(c);
+      return s.indexOf(';')>=0||s.indexOf('"')>=0||s.indexOf('\n')>=0 ? '"'+s.replace(/"/g,'""')+'"' : s;
+    }).join(';');
+  }).join('\n');
+  var csvBlob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  var csvName = 'piqueteo_' + (obraInfo.obra||'obra').replace(/[^a-zA-Z0-9áéíóúñÁÉÍÓÚÑ]/g,'_').slice(0,20) + '_' + today() + '.csv';
+  var csvFile;
+  try{ csvFile = new File([csvBlob], csvName, {type:'text/csv'}); }catch(e){ csvFile = null; }
 
-  if(xlsxFile && navigator.share){
+  if(csvFile && navigator.share){
     try{
-      await navigator.share({ files: [xlsxFile] });
+      await navigator.share({ files: [csvFile] });
       return;
-    }catch(e){
-      // Si falla xlsx, intentar con CSV como fallback
-      var data = buildXlsxData().rows;
-      var csv = data.map(function(row){
-        return row.map(function(c){
-          var s = (c===null||c===undefined)?'':String(c);
-          return s.indexOf(';')>=0||s.indexOf('"')>=0||s.indexOf('\n')>=0 ? '"'+s.replace(/"/g,'""')+'"' : s;
-        }).join(';');
-      }).join('\n');
-      var csvBlob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
-      var csvName = xlsxName.replace('.xlsx','.csv');
-      var csvFile;
-      try{ csvFile = new File([csvBlob], csvName, {type:'text/csv'}); }catch(e2){ csvFile = null; }
-      if(csvFile){
-        try{ await navigator.share({ files: [csvFile] }); return; }catch(e3){}
-      }
-    }
+    }catch(e){}
   }
-  // Fallback: descargar xlsx
-  var url = URL.createObjectURL(blob);
+  var url = URL.createObjectURL(csvBlob);
   var a = document.createElement('a');
-  a.href = url; a.download = xlsxName;
+  a.href = url; a.download = csvName;
   document.body.appendChild(a); a.click();
   document.body.removeChild(a);
   setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
-  toast('Excel descargado');
+  toast('CSV descargado');
 }
 
 // ── CLEAR ──
